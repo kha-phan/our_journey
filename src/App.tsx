@@ -42,6 +42,7 @@ export default function App() {
   const [filter, setFilter] = useState('all')
   const [selectedVisit, setSelectedVisit] = useState<string | null>(null)
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false)
   const [travelers, setTravelers] = useState<Traveler[]>([])
   const [visits, setVisits] = useState<Visit[]>([])
   const [loading, setLoading] = useState(true)
@@ -210,30 +211,28 @@ export default function App() {
           <span className="brand-mark"><CloudRain size={20} strokeWidth={2.1} /></span>
           <span><strong>our journey</strong><small>a map of memories</small></span>
         </a>
-        <div className="topbar-center"><span className="live-dot" /> OUR LITTLE ATLAS <span className="topbar-year">· 2026</span></div>
+        
         <div className="topbar-actions">
-          <button className="icon-button edit-toggle" onClick={openEditor} aria-label="Edit travel map" title="Edit map">
-            <Pencil size={16} />
-          </button>
-          <button className="icon-button theme-toggle" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle color theme">
-            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-          </button>
-          <button className="icon-button mobile-menu-button" onClick={() => setMobilePanelOpen(!mobilePanelOpen)} aria-label="Toggle trip list">
+          <div className="header-menu-wrap">
+            <button className="icon-button" onClick={() => setHeaderMenuOpen(value => !value)} aria-label="Open menu" aria-expanded={headerMenuOpen}>
+              {headerMenuOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
+            {headerMenuOpen && <div className="header-menu">
+              <button onClick={() => { setHeaderMenuOpen(false); openEditor() }}><Pencil size={14} /> Edit map</button>
+              <button onClick={() => { setTheme(theme === 'light' ? 'dark' : 'light'); setHeaderMenuOpen(false) }}>{theme === 'light' ? <Moon size={14} /> : <Sun size={14} />} {theme === 'light' ? 'Dark mode' : 'Light mode'}</button>
+            </div>}
+          </div>
+          <button className="icon-button mobile-menu-button" onClick={() => setMobilePanelOpen(!mobilePanelOpen)} aria-label="Toggle place list">
             {mobilePanelOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
-          <div className="avatar-stack">
-            {travelers.slice(0, 3).map((traveler) => <span key={traveler.id} className="avatar" title={traveler.name}>{traveler.icon}</span>)}
-            <span className="avatar add-avatar">+</span>
-          </div>
         </div>
       </header>
 
       <section className="workspace" id="home">
         <aside className={`sidebar ${mobilePanelOpen ? 'sidebar-open' : ''}`}>
           <div className="intro-block">
-            <div className="eyebrow"><span className="eyebrow-line" /> THE PLACES WE KEEP</div>
-            <h1>Everywhere<br /><em>leaves a little</em><br />something.</h1>
-            <p className="intro-copy">A collection of places, little escapes, and memories along the way.</p>
+            <h1>Places<br /><em>we've been.</em></h1>
+            <p className="intro-copy">A shared map of places and trips.</p>
           </div>
 
           <div className="filter-section">
@@ -260,11 +259,11 @@ export default function App() {
           </div>
 
           <div className="journeys-section">
-            <div className="section-heading"><span>THE PLACES</span><span className="year-label">{new Date().getFullYear()}</span></div>
+            <div className="section-heading"><span>PLACES</span></div>
             {loading ? <div className="empty-state"><LoaderCircle className="spin" size={20} /><p>Loading our memories…</p></div> : null}
             {loadError ? <div className="empty-state error-state"><strong>Map data unavailable</strong><p>{loadError}</p><button className="text-action" onClick={() => void refresh()}>Try again</button></div> : null}
             {!loading && !loadError && visibleVisits.length === 0 ? (
-              <div className="empty-state"><span className="empty-icon">♡</span><strong>{filter === 'together' ? 'More memories to come' : 'A new chapter awaits'}</strong><p>{filter === 'together' ? 'Shared places will appear here when a visit is marked as a trip together.' : 'Add a place to start collecting memories.'}</p></div>
+              <div className="empty-state"><span className="empty-icon">♡</span><strong>{filter === 'together' ? 'No shared places yet' : 'No places found'}</strong><p>{filter === 'together' ? 'Places with more than one traveler will appear here.' : 'Try another filter or add a place.'}</p></div>
             ) : null}
             {visibleVisits.map((visit, index) => (
               <div className="journey-item" key={visit.id}>
@@ -283,20 +282,16 @@ export default function App() {
             ))}
           </div>
 
-          <div className="sidebar-footer">
-            <span className="footer-weather">☁︎</span>
-            <span>Made of places &amp; shared moments.</span>
-            <span className="footer-year">EST. 2026</span>
-          </div>
+          <div className="sidebar-footer"><span>Shared between friends.</span></div>
         </aside>
 
         <section className="map-stage" aria-label="Travel map">
           <div className="map-topline">
-            <div className="map-location-label"><Compass size={14} /><span>THE WORLD, THROUGH OUR EYES</span></div>
+            <div className="map-location-label"><Compass size={14} /><span>OUR PLACES</span></div>
             <div className="map-counter"><span className="counter-dot" /> {visibleVisits.length} {visibleVisits.length === 1 ? 'PLACE' : 'PLACES'} MARKED</div>
           </div>
           <MapView visits={visibleVisits} theme={theme} selectedVisit={selectedVisit} onSelect={setSelectedVisit} />
-          <div className="map-caption"><span>15° N — 108° E</span><span>VIETNAM &amp; BEYOND</span></div>
+          
           {selected && (
             <div className="selected-place-card">
               <button className="close-card" onClick={() => setSelectedVisit(null)} aria-label="Close selected place"><X size={15} /></button>
@@ -313,7 +308,7 @@ export default function App() {
         <div className="editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorOpen(false) }}>
           <section className="editor-modal" role="dialog" aria-modal="true" aria-labelledby="editor-title">
             <div className="editor-header">
-              <div><span className="editor-kicker">OUR LITTLE ATLAS</span><h2 id="editor-title">{editCode ? 'Manage your map' : 'Unlock editing'}</h2></div>
+              <div><span className="editor-kicker">OUR JOURNEY</span><h2 id="editor-title">{editCode ? 'Manage your map' : 'Unlock editing'}</h2></div>
               <button className="icon-button" onClick={() => setEditorOpen(false)} aria-label="Close editor"><X size={17} /></button>
             </div>
             {!editCode ? (

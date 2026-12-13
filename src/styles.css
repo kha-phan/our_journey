@@ -166,3 +166,14 @@ button{cursor:pointer}
   .traveler-form{padding:16px 18px 20px}
   .journey-actions{opacity:1}
 }
+
+/* Compact shared-friends header */
+.header-menu-wrap{position:relative}
+.header-menu{position:absolute;top:45px;right:0;min-width:155px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #203b3b20;z-index:12}
+.header-menu button{width:100%;display:flex;align-items:center;gap:9px;padding:10px;border:0;border-radius:8px;background:transparent;color:var(--text);font-size:11px;text-align:left}
+.header-menu button:hover{background:var(--accent-soft)}
+.intro-block h1{font-size:34px;margin:0 0 10px}
+.intro-copy{max-width:230px}
+.sidebar{padding-top:34px}
+.sidebar-footer{font-size:10px}
+@media(max-width:680px){.header-menu{right:-8px}}
