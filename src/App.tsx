@@ -46,7 +46,6 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [selectedVisit, setSelectedVisit] = useState<string | null>(null)
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
-  const [headerMenuOpen, setHeaderMenuOpen] = useState(false)
   const [travelers, setTravelers] = useState<Traveler[]>([])
   const [visits, setVisits] = useState<Visit[]>([])
   const [loading, setLoading] = useState(true)
@@ -232,18 +231,9 @@ export default function App() {
         </a>
         
         <div className="topbar-actions">
-          <div className="header-menu-wrap">
-            <button className="icon-button" onClick={() => setHeaderMenuOpen(value => !value)} aria-label="Open menu" aria-expanded={headerMenuOpen}>
-              {headerMenuOpen ? <X size={18} /> : <Menu size={18} />}
-            </button>
-            {headerMenuOpen && <div className="header-menu">
-              <button onClick={() => { setHeaderMenuOpen(false); openEditor() }}><Pencil size={14} /> Edit map</button>
-              <button onClick={() => { setTheme(theme === 'light' ? 'dark' : 'light'); setHeaderMenuOpen(false) }}>{theme === 'light' ? <Moon size={14} /> : <Sun size={14} />} {theme === 'light' ? 'Dark mode' : 'Light mode'}</button>
-            </div>}
-          </div>
-          <button className="icon-button mobile-menu-button" onClick={() => setMobilePanelOpen(!mobilePanelOpen)} aria-label="Toggle place list">
-            {mobilePanelOpen ? <X size={19} /> : <Menu size={19} />}
-          </button>
+          <button className="icon-button header-action-button" onClick={openEditor} aria-label="Edit map" title="Edit map"><Pencil size={17} /></button>
+          <button className="icon-button header-action-button theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'} title={theme === 'light' ? 'Dark mode' : 'Light mode'}>{theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button>
+          <button className="icon-button mobile-menu-button" onClick={() => setMobilePanelOpen(!mobilePanelOpen)} aria-label={mobilePanelOpen ? 'Close place list' : 'Open place list'} title={mobilePanelOpen ? 'Close place list' : 'Open place list'}>{mobilePanelOpen ? <X size={19} /> : <Menu size={19} />}</button>
         </div>
       </header>
 

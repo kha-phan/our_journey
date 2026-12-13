@@ -5,8 +5,8 @@
 body{margin:0;min-width:320px;min-height:100vh}
 button,a{font:inherit}
 button{cursor:pointer}
-.app-shell{--bg:#f7f8f6;--panel:#fbfcfa;--text:#263638;--muted:#879493;--line:#e6ebe7;--accent:#6b9eaa;--accent-soft:#eaf2f2;--card:#fff;--map-label:#6e7f7f;min-height:100vh;background:var(--bg);color:var(--text);transition:background .25s,color .25s}
-.app-shell.dark{--bg:#141c1e;--panel:#192326;--text:#e8efed;--muted:#899b9b;--line:#293638;--accent:#86b9c1;--accent-soft:#263b3e;--card:#202d30;--map-label:#9eaeae}
+.app-shell{--bg:#f7f8f6;--panel:#fbfcfa;--text:#263638;--muted:#687a79;--line:#dce5e1;--accent:#5f929c;--accent-soft:#e6f0ef;--card:#fff;--map-label:#586d6d;min-height:100vh;background:var(--bg);color:var(--text);transition:background .25s,color .25s}
+.app-shell.dark{--bg:#11191b;--panel:#1b272a;--text:#f0f5f3;--muted:#b3c2c0;--line:#3a4b4e;--accent:#9bcbd0;--accent-soft:#2b4549;--card:#253438;--map-label:#c0cecb}
 .topbar{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 34px;background:var(--panel);position:relative;z-index:5}
 .brand{display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none;min-width:220px}
 .brand-mark{width:38px;height:38px;border-radius:13px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
@@ -200,3 +200,19 @@ button{cursor:pointer}
 .place-filters label:first-of-type{grid-column:1/-1}
 .place-filters select{width:100%;min-width:0;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:11px}
 .clear-filters{grid-column:1/-1;justify-self:start;border:0;background:transparent;color:var(--accent);font-size:10px;padding:2px 0;text-decoration:underline}
+
+/* Accessible contrast and clear single-purpose header actions */
+.topbar-actions{gap:10px}.header-action-button{width:38px;height:38px}
+.header-action-button:focus-visible,.mobile-menu-button:focus-visible,button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.dark .journey-index{color:#aebfbc}.dark .traveler-chip{color:#c0cecb}.dark .traveler-chip.active{border-color:#66868a;background:#304c50;color:#f4f8f7}
+.dark .stats-row span,.dark .section-heading,.dark .intro-copy,.dark .journey-summary,.dark .journey-date,.dark .sidebar-footer{color:#b3c2c0}
+.dark .journey-places,.dark .year-label{color:#a8d4d7}.dark .editor-form label,.dark .traveler-form label{color:#c0cecb}
+.dark .editor-help,.dark .field-hint,.dark .place-search-status{color:#b3c2c0}
+.dark .editor-form input,.dark .editor-form select,.dark .editor-form textarea,.dark .traveler-add-row input,.dark .traveler-add-row select,.dark .place-search input,.dark .place-filters select{background:#202f33;border-color:#465a5e;color:#f0f5f3}
+.dark .editor-form input::placeholder,.dark .place-search input::placeholder{color:#9aacab}
+.dark .secondary-action,.dark .participant-option{background:#253438;color:#f0f5f3!important;border-color:#465a5e}
+.dark .map-stage{background:#182326}.dark .map-location-label,.dark .map-counter,.dark .map-legend{color:#d0dcda}
+.dark .map-credit{color:#c0cecb;opacity:.9}.dark .selected-place-card{background:rgba(27,39,42,.96);border-color:#465a5e}
+.dark .selected-card-country,.dark .selected-card-date{color:#b8d5d4}.dark .empty-state{color:#b3c2c0}.dark .empty-state strong{color:#f0f5f3}
+.dark .journey-card:hover,.dark .traveler-chip:hover{background:rgba(155,203,208,.08)}
+@media(max-width:680px){.topbar-actions{gap:8px}.header-action-button,.mobile-menu-button{width:36px;height:36px}}

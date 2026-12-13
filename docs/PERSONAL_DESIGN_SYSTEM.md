@@ -1,0 +1,3 @@
+# Personal Project Design System
+
+Use semantic theme tokens, accessible contrast, one clear purpose per control, mobile-first layouts, visible focus states, and consistent spacing. Test at 320, 375, 430, 768, 1024, and 1440px. Icon-only controls require aria-label and title. Use pencil for editing, sun/moon for theme, and hamburger for navigation only. Dark mode must distinguish background, panel, and card surfaces, with readable secondary text. Check light/dark themes, forms, dropdowns, dialogs, empty/error/loading states, keyboard focus, and working interactions before release.
