@@ -165,19 +165,55 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
     }
   }, [places, displayTravelerIds, selectedVisit, theme])
 
-  // Keep a consistent neighborhood-scale view around the selected place.
-  // A fixed zoom is intentional: zooming in further can hide nearby places
-  // (e.g. Hue when Da Nang is selected), while retaining a previous close-up
-  // zoom would make selection behavior depend on the user's last map gesture.
+  // Frame the selected place together with nearby destinations. The local
+  // bounds adapt to the density of places instead of forcing one zoom level
+  // across Vietnam; this keeps nearby options (e.g. Hue/Da Nang) discoverable
+  // while avoiding a country-wide view when exploring the south.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !selectedVisit) return
-    const place = places.find(item => item.id === selectedVisit)
-    if (!place) return
+    const selected = places.find(item => item.id === selectedVisit)
+    if (!selected) return
+
+    const toRad = (value: number) => value * Math.PI / 180
+    const distanceKm = (a: [number, number], b: [number, number]) => {
+      const [lon1, lat1] = a
+      const [lon2, lat2] = b
+      const dLat = toRad(lat2 - lat1)
+      const dLon = toRad(lon2 - lon1)
+      const h = Math.sin(dLat / 2) ** 2
+        + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
+      return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
+    }
+
+    // Include close-by pins within a practical day-trip / neighboring-city
+    // radius. Keep the selected pin in every case.
+    const nearby = places.filter(place =>
+      distanceKm(selected.coordinates, place.coordinates) <= 260
+    )
+    const bounds = new maplibregl.LngLatBounds()
+    nearby.forEach(place => bounds.extend(place.coordinates))
+    if (nearby.length === 1) {
+      map.stop()
+      map.flyTo({
+        center: selected.coordinates,
+        zoom: 7.1,
+        duration: 850,
+        essential: true,
+      })
+      return
+    }
+
+    const mobile = map.getContainer().clientWidth < 700
+    const width = map.getContainer().clientWidth
+    const height = map.getContainer().clientHeight
+    const horizontal = Math.max(28, Math.round(width * (mobile ? 0.12 : 0.16)))
+    const vertical = Math.max(72, Math.round(height * 0.16))
     map.stop()
-    map.flyTo({
-      center: place.coordinates,
-      zoom: 7.25,
+    map.fitBounds(bounds, {
+      padding: { top: vertical, bottom: vertical, left: horizontal, right: horizontal },
+      maxZoom: mobile ? 7.4 : 7.8,
+      minZoom: 5.2,
       duration: 900,
       essential: true,
     })
