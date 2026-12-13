@@ -1,7 +1,7 @@
 import type { PlaceGroup, Visit } from '../types'
 
 function normalize(value: string): string {
-  return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 }
 
 function distanceKm(a: [number, number], b: [number, number]): number {
