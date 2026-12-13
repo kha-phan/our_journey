@@ -55,22 +55,43 @@ export default function MapView({ visits, theme, selectedVisit, onSelect }: Prop
       const element = document.createElement('button')
       element.type = 'button'
       element.className = `rain-marker ${selectedVisit === visit.id ? 'is-selected' : ''}`
-      element.setAttribute('aria-label', `Rainee visited ${visit.place}, ${visit.dateLabel}`)
-      element.innerHTML = '<span class="rain-marker-halo"></span><span class="rain-marker-emoji">🌧️</span>'
+      element.setAttribute('aria-label', `${visit.place}, ${visit.dateLabel}; ${visit.travelers.map(t => t.name).join(', ') || 'No traveler'}`)
+
+      const halo = document.createElement('span')
+      halo.className = 'rain-marker-halo'
+      const stack = document.createElement('span')
+      stack.className = 'rain-marker-stack'
+      const participants = visit.travelers.length ? visit.travelers : [{ id: 'unknown', icon: '📍', name: 'Unassigned', color: '#64748b' }]
+      participants.slice(0, 3).forEach((traveler) => {
+        const avatar = document.createElement('span')
+        avatar.className = 'rain-marker-emoji'
+        avatar.textContent = traveler.icon
+        avatar.style.setProperty('--traveler-color', traveler.color)
+        stack.append(avatar)
+      })
+      if (participants.length > 3) {
+        const extra = document.createElement('span')
+        extra.className = 'marker-extra'
+        extra.textContent = `+${participants.length - 3}`
+        stack.append(extra)
+      }
+      element.append(halo, stack)
       element.addEventListener('click', () => onSelectRef.current(visit.id))
 
       const popupContent = document.createElement('div')
       popupContent.className = 'map-popup'
       const date = document.createElement('span')
       date.className = 'popup-date'
-      date.textContent = visit.dateLabel
+      date.textContent = `${visit.status === 'planned' ? 'PLANNED · ' : ''}${visit.dateLabel}`
       const title = document.createElement('strong')
       title.textContent = visit.place
       const country = document.createElement('small')
-      country.textContent = visit.country
-      popupContent.append(date, title, country)
+      country.textContent = [visit.city, visit.country].filter(Boolean).join(' · ')
+      const people = document.createElement('small')
+      people.textContent = participants.map(t => `${t.icon} ${t.name}`).join('  ')
+      popupContent.append(date, title, country, people)
 
-      const popup = new maplibregl.Popup({ offset: 22, closeButton: false, closeOnClick: false, className: 'journey-popup' }).setDOMContent(popupContent)
+      const popup = new maplibregl.Popup({ offset: 24, closeButton: false, closeOnClick: false, className: 'journey-popup' }).setDOMContent(popupContent)
       const marker = new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat(visit.coordinates).setPopup(popup).addTo(map)
       element.addEventListener('click', () => popup.addTo(map))
       markersRef.current.set(visit.id, marker)
