@@ -146,7 +146,6 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
           .setLngLat(place.coordinates)
           .setPopup(popup)
           .addTo(map)
-        element.addEventListener('click', () => popup.addTo(map))
         markersRef.current.set(place.id, marker)
       })
     }

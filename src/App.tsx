@@ -104,11 +104,16 @@ export default function App() {
     setSelectedVisit(null)
   }
 
-  useEffect(() => {
-    if (selectedVisit && !visibleVisits.some(visit => visit.id === selectedVisit)) setSelectedVisit(null)
-  }, [selectedVisit, visibleVisits])
-
+  // selectedVisit stores a grouped place ID (not an individual visit ID).
+  // Keep the selection while that place still exists in the filtered groups.
   const visiblePlaces = useMemo(() => groupVisits(visibleVisits), [visibleVisits])
+
+  useEffect(() => {
+    if (selectedVisit && !visiblePlaces.some(place => place.id === selectedVisit)) {
+      setSelectedVisit(null)
+    }
+  }, [selectedVisit, visiblePlaces])
+
   const selected = visiblePlaces.find((place) => place.id === selectedVisit)
   const totalCountries = new Set(visiblePlaces.map((place) => place.country).filter(Boolean)).size
 
