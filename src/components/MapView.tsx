@@ -4,6 +4,7 @@ import type { Visit } from '../types'
 
 type Props = {
   visits: Visit[]
+  displayTravelerIds: string[]
   theme: 'light' | 'dark'
   selectedVisit: string | null
   onSelect: (id: string | null) => void
@@ -14,7 +15,7 @@ const styles = {
   dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
 }
 
-export default function MapView({ visits, theme, selectedVisit, onSelect }: Props) {
+export default function MapView({ visits, displayTravelerIds, theme, selectedVisit, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef<Map<string, Marker>>(new Map())
@@ -61,7 +62,10 @@ export default function MapView({ visits, theme, selectedVisit, onSelect }: Prop
       halo.className = 'rain-marker-halo'
       const stack = document.createElement('span')
       stack.className = 'rain-marker-stack'
-      const participants = visit.travelers.length ? visit.travelers : [{ id: 'unknown', icon: '📍', name: 'Unassigned', color: '#64748b' }]
+      const visibleParticipants = displayTravelerIds.length === 0
+        ? visit.travelers
+        : visit.travelers.filter(traveler => displayTravelerIds.includes(traveler.id))
+      const participants = visibleParticipants.length ? visibleParticipants : [{ id: 'unknown', icon: '📍', name: 'Unassigned', color: '#64748b' }]
       participants.slice(0, 3).forEach((traveler) => {
         const avatar = document.createElement('span')
         avatar.className = 'rain-marker-emoji'
@@ -104,7 +108,7 @@ export default function MapView({ visits, theme, selectedVisit, onSelect }: Prop
     } else if (visits.length === 1) {
       map.flyTo({ center: visits[0].coordinates, zoom: 7, duration: 700 })
     }
-  }, [visits, selectedVisit])
+  }, [visits, displayTravelerIds, selectedVisit])
 
   return <div className="map-canvas" ref={containerRef} />
 }

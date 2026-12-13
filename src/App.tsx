@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   CloudRain, Compass, Moon, Sun, Users, ChevronRight, CalendarDays,
-  Globe2, Heart, Menu, X, Pencil, Plus, Lock, LogOut, Save, Trash2,
+  Globe2, Menu, X, Pencil, Plus, Lock, LogOut, Save, Trash2,
   MapPin, LoaderCircle, UserPlus,
 } from 'lucide-react'
 import MapView from './components/MapView'
@@ -40,7 +40,7 @@ function monthToDate(value: string, end = false): string | null {
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
-  const [filter, setFilter] = useState('all')
+  const [selectedTravelerIds, setSelectedTravelerIds] = useState<string[]>([])
   const [yearFilter, setYearFilter] = useState('all')
   const [countryFilter, setCountryFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -86,13 +86,26 @@ export default function App() {
     [visits],
   )
   const visibleVisits = useMemo(() => visits.filter((visit) => {
-    const travelerMatch = filter === 'all'
-      || (filter === 'together' ? visit.travelers.length > 1 : visit.travelers.some(traveler => traveler.id === filter))
+    // Multiple selected travelers use OR logic: a place appears if at least
+    // one selected traveler participated. No selection means Everyone.
+    const travelerMatch = selectedTravelerIds.length === 0
+      || visit.travelers.some(traveler => selectedTravelerIds.includes(traveler.id))
     const yearMatch = yearFilter === 'all' || visit.startDate.slice(0, 4) === yearFilter
     const countryMatch = countryFilter === 'all' || visit.country.trim() === countryFilter
     const statusMatch = statusFilter === 'all' || visit.status === statusFilter
     return travelerMatch && yearMatch && countryMatch && statusMatch
-  }), [filter, yearFilter, countryFilter, statusFilter, visits])
+  }), [selectedTravelerIds, yearFilter, countryFilter, statusFilter, visits])
+
+  const displayedTravelers = (visit: Visit) => selectedTravelerIds.length === 0
+    ? visit.travelers
+    : visit.travelers.filter(traveler => selectedTravelerIds.includes(traveler.id))
+
+  function toggleTraveler(travelerId: string) {
+    setSelectedTravelerIds(current => current.includes(travelerId)
+      ? current.filter(id => id !== travelerId)
+      : [...current, travelerId])
+    setSelectedVisit(null)
+  }
 
   useEffect(() => {
     if (selectedVisit && !visibleVisits.some(visit => visit.id === selectedVisit)) setSelectedVisit(null)
@@ -247,17 +260,19 @@ export default function App() {
           <div className="filter-section">
             <div className="section-heading"><span>TRAVELERS</span><Users size={14} /></div>
             <div className="traveler-filters">
-              <button className={`traveler-chip ${filter === 'all' ? 'active' : ''}`} onClick={() => { setFilter('all'); setSelectedVisit(null) }}>
+              <button className={`traveler-chip ${selectedTravelerIds.length === 0 ? 'active' : ''}`} onClick={() => { setSelectedTravelerIds([]); setSelectedVisit(null) }} aria-pressed={selectedTravelerIds.length === 0}>
                 <span className="chip-avatar all-avatar"><Globe2 size={13} /></span> Everyone
               </button>
               {travelers.map((traveler) => (
-                <button key={traveler.id} className={`traveler-chip ${filter === traveler.id ? 'active' : ''}`} onClick={() => { setFilter(traveler.id); setSelectedVisit(null) }}>
+                <button
+                  key={traveler.id}
+                  className={`traveler-chip ${selectedTravelerIds.includes(traveler.id) ? 'active' : ''}`}
+                  onClick={() => toggleTraveler(traveler.id)}
+                  aria-pressed={selectedTravelerIds.includes(traveler.id)}
+                >
                   <span className="chip-avatar" style={{ background: `${traveler.color}22` }}>{traveler.icon}</span> {traveler.name}
                 </button>
               ))}
-              <button className={`traveler-chip together-chip ${filter === 'together' ? 'active' : ''}`} onClick={() => { setFilter('together'); setSelectedVisit(null) }}>
-                <span className="chip-avatar together-avatar"><Heart size={12} fill="currentColor" /></span> Together
-              </button>
             </div>
           </div>
 
@@ -280,7 +295,7 @@ export default function App() {
             {loading ? <div className="empty-state"><LoaderCircle className="spin" size={20} /><p>Loading our memories…</p></div> : null}
             {loadError ? <div className="empty-state error-state"><strong>Map data unavailable</strong><p>{loadError}</p><button className="text-action" onClick={() => void refresh()}>Try again</button></div> : null}
             {!loading && !loadError && visibleVisits.length === 0 ? (
-              <div className="empty-state"><span className="empty-icon">♡</span><strong>{filter === 'together' ? 'No shared places yet' : 'No places found'}</strong><p>{filter === 'together' ? 'Places with more than one traveler will appear here.' : 'Try another filter or add a place.'}</p></div>
+              <div className="empty-state"><span className="empty-icon">♡</span><strong>No places found</strong><p>Try another filter or add a place.</p></div>
             ) : null}
             {visibleVisits.map((visit, index) => (
               <div className="journey-item" key={visit.id}>
@@ -307,16 +322,16 @@ export default function App() {
             <div className="map-location-label"><Compass size={14} /><span>OUR PLACES</span></div>
             <div className="map-counter"><span className="counter-dot" /> {visibleVisits.length} {visibleVisits.length === 1 ? 'PLACE' : 'PLACES'} MARKED</div>
           </div>
-          <MapView visits={visibleVisits} theme={theme} selectedVisit={selectedVisit} onSelect={setSelectedVisit} />
+          <MapView visits={visibleVisits} displayTravelerIds={selectedTravelerIds} theme={theme} selectedVisit={selectedVisit} onSelect={setSelectedVisit} />
           
           {selected && (
             <div className="selected-place-card">
               <button className="close-card" onClick={() => setSelectedVisit(null)} aria-label="Close selected place"><X size={15} /></button>
-              <div className="selected-card-icon">{selected.travelers.map(t => t.icon).join('')}</div>
+              <div className="selected-card-icon">{displayedTravelers(selected).map(t => t.icon).join('') || '📍'}</div>
               <div><span className="selected-card-date">{selected.dateLabel}{selected.status === 'planned' ? ' · PLANNED' : ''}</span><strong>{selected.place}</strong><span className="selected-card-country">{[selected.country, selected.city].filter(Boolean).join(' · ')}</span></div>
             </div>
           )}
-          <div className="map-legend">{travelers.slice(0, 3).map(t => <span key={t.id}><i className="legend-rain">{t.icon}</i> {t.name}</span>)}<span><i className="legend-shared"><Heart size={10} fill="currentColor" /></i> Together</span></div>
+          <div className="map-legend">{(selectedTravelerIds.length ? travelers.filter(t => selectedTravelerIds.includes(t.id)) : travelers).map(t => <span key={t.id}><i className="legend-rain">{t.icon}</i> {t.name}</span>)}</div>
           <div className="map-credit">MAP DATA © OPENSTREETMAP · CARTO</div>
         </section>
       </section>
