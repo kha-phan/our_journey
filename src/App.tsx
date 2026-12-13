@@ -331,7 +331,6 @@ export default function App() {
               <div><span className="selected-card-date">{selected.dateLabel}{selected.status === 'planned' ? ' · PLANNED' : ''}</span><strong>{selected.place}</strong><span className="selected-card-country">{[selected.country, selected.city].filter(Boolean).join(' · ')}</span></div>
             </div>
           )}
-          <div className="map-legend">{(selectedTravelerIds.length ? travelers.filter(t => selectedTravelerIds.includes(t.id)) : travelers).map(t => <span key={t.id}><i className="legend-rain">{t.icon}</i> {t.name}</span>)}</div>
           <div className="map-credit">MAP DATA © OPENSTREETMAP · CARTO</div>
         </section>
       </section>
