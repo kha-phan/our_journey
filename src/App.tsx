@@ -5,6 +5,7 @@ import {
   MapPin, LoaderCircle, UserPlus,
 } from 'lucide-react'
 import MapView from './components/MapView'
+import PlaceSearch, { type PlaceSuggestion } from './components/PlaceSearch'
 import { editRequest, loadTravelData } from './lib/api'
 import type { Traveler, Visit } from './types'
 
@@ -22,7 +23,7 @@ type JourneyForm = {
 }
 
 const emptyJourney = (): JourneyForm => ({
-  place: '', city: '', country: 'Vietnam', latitude: '', longitude: '',
+  place: '', city: '', country: '', latitude: '', longitude: '',
   startDate: '', endDate: '', status: 'visited', note: '', participantIds: [],
 })
 
@@ -133,7 +134,7 @@ export default function App() {
     event.preventDefault()
     if (!editCode) return
     if (!form.place.trim() || form.latitude === '' || form.longitude === '') {
-      setEditorError('Place name and map coordinates are required.')
+      setEditorError('Search for a place and choose one of the suggested locations before saving.')
       return
     }
     setSaving(true)
@@ -325,17 +326,15 @@ export default function App() {
                 <form className="editor-form" onSubmit={saveJourney}>
                   <div className="editor-section-title"><MapPin size={15} /> {editingId ? 'Edit a place' : 'Add a place'}</div>
                   <div className="form-grid">
-                    <label className="span-2">Place name<input value={form.place} onChange={e => setForm({ ...form, place: e.target.value })} placeholder="e.g. Kyoto" required maxLength={160} /></label>
+                    <div className="span-2"><PlaceSearch value={form.place} selectedCoordinates={form.latitude !== '' && form.longitude !== '' ? [Number(form.longitude), Number(form.latitude)] : null} onSelect={(place: PlaceSuggestion) => setForm(current => ({ ...current, place: place.name, city: place.city, country: place.country, latitude: String(place.latitude), longitude: String(place.longitude) }))} onClear={() => setForm(current => ({ ...current, place: '', city: '', country: '', latitude: '', longitude: '' }))} /></div>
                     <label>City<input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} placeholder="City" /></label>
                     <label>Country<input value={form.country} onChange={e => setForm({ ...form, country: e.target.value })} placeholder="Country" /></label>
-                    <label>Latitude<input type="number" step="any" min="-90" max="90" value={form.latitude} onChange={e => setForm({ ...form, latitude: e.target.value })} placeholder="16.0544" required /></label>
-                    <label>Longitude<input type="number" step="any" min="-180" max="180" value={form.longitude} onChange={e => setForm({ ...form, longitude: e.target.value })} placeholder="108.2022" required /></label>
                     <label>Start month<input type="month" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} /></label>
                     <label>End month<input type="month" min={form.startDate || undefined} value={form.endDate} onChange={e => setForm({ ...form, endDate: e.target.value })} /></label>
                     <label className="span-2">Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as 'planned' | 'visited' })}><option value="visited">Already visited</option><option value="planned">Planned destination</option></select></label>
                     <label className="span-2">Note<textarea rows={2} value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="A little note about this place…" maxLength={1000} /></label>
                   </div>
-                  <p className="field-hint">Coordinates are used to place the marker. You can copy latitude and longitude from Google Maps.</p>
+                  <p className="field-hint">Choose a suggested result to place the marker. You can adjust the city and country if needed.</p>
                   <div className="editor-section-title"><Users size={15} /> Who went there?</div>
                   <div className="participant-picker">
                     {travelers.map(t => <label key={t.id} className="participant-option"><input type="checkbox" checked={form.participantIds.includes(t.id)} onChange={e => setForm({ ...form, participantIds: e.target.checked ? [...form.participantIds, t.id] : form.participantIds.filter(id => id !== t.id) })} /><span>{t.icon}</span>{t.name}</label>)}
