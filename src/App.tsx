@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   CloudRain, Compass, Moon, Sun, Users, ChevronRight, CalendarDays,
   Globe2, Menu, X, Pencil, Plus, Lock, LogOut, Save, Trash2,
@@ -46,6 +46,7 @@ export default function App() {
   const [countryFilter, setCountryFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [selectedVisit, setSelectedVisit] = useState<string | null>(null)
+  const selectedItemRef = useRef<HTMLDivElement | null>(null)
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
   const [travelers, setTravelers] = useState<Traveler[]>([])
   const [visits, setVisits] = useState<Visit[]>([])
@@ -115,6 +116,7 @@ export default function App() {
   }, [selectedVisit, visiblePlaces])
 
   const selected = visiblePlaces.find((place) => place.id === selectedVisit)
+  useEffect(() => { selectedItemRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [selectedVisit])
   const totalCountries = new Set(visiblePlaces.map((place) => place.country).filter(Boolean)).size
 
   function openEditor() {
@@ -304,7 +306,7 @@ export default function App() {
               const latest = place.visits[0]
               const people = place.travelers.filter(person => selectedTravelerIds.length === 0 || selectedTravelerIds.includes(person.id))
               return (
-                <div className="journey-item" key={place.id}>
+                <div className="journey-item" key={place.id} ref={selected?.id === place.id ? selectedItemRef : undefined}>
                   <button className={`journey-card ${place.id === selectedVisit ? 'journey-selected' : ''}`} onClick={() => { setSelectedVisit(current => current === place.id ? null : place.id) }}>
                     <span className="journey-index">{String(index + 1).padStart(2, '0')}</span>
                     <span className="journey-content">
@@ -353,7 +355,7 @@ export default function App() {
             <div className="map-location-label"><Compass size={14} /><span>OUR PLACES</span></div>
             <div className="map-counter"><span className="counter-dot" /> {visiblePlaces.length} {visiblePlaces.length === 1 ? 'PLACE' : 'PLACES'} MARKED</div>
           </div>
-          <MapView places={visiblePlaces} displayTravelerIds={selectedTravelerIds} theme={theme} selectedVisit={selectedVisit} onSelect={setSelectedVisit} />
+          <MapView places={visiblePlaces} displayTravelerIds={selectedTravelerIds} theme={theme} selectedVisit={selectedVisit} onSelect={(placeId) => { setSelectedVisit(placeId); setMobilePanelOpen(true) }} />
           
           <div className="map-credit">MAP DATA © OPENSTREETMAP · CARTO</div>
         </section>
