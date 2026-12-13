@@ -1,4 +1,12 @@
-export type Traveler = { id: string; name: string; marker: 'rain-cloud' | 'pin'; color: string }
+export type Traveler = {
+  id: string
+  slug?: string
+  name: string
+  icon: string
+  color: string
+  is_active?: boolean
+}
+
 export type Visit = {
   id: string
   place: string
@@ -8,8 +16,8 @@ export type Visit = {
   startDate: string
   endDate?: string
   dateLabel: string
-  tripId: string
+  status: 'planned' | 'visited'
   travelerIds: string[]
+  travelers: Traveler[]
   note?: string
 }
-export type Trip = { id: string; title: string; dateLabel: string; visitIds: string[]; summary: string }
