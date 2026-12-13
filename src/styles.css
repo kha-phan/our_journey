@@ -227,3 +227,44 @@ button{cursor:pointer}
 .visit-history-actions button:hover{color:var(--accent);border-color:var(--accent)}
 .add-another-visit{display:flex;align-items:center;gap:6px;margin-top:11px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--accent);font-size:10px;font-weight:700}
 .add-another-visit:hover{border-color:var(--accent);background:var(--accent-soft)}
+
+
+/* Keep selected-place details in a readable vertical layout. */
+.selected-place-history{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:0;
+  box-sizing:border-box;
+}
+.selected-card-heading{
+  width:100%;
+  align-items:flex-start;
+}
+.selected-card-heading>div:last-child{
+  display:flex;
+  flex:1;
+  min-width:0;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:5px;
+  line-height:1.45;
+}
+.selected-card-heading .selected-card-date,
+.selected-card-heading strong,
+.selected-card-heading .selected-card-country{
+  display:block;
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.visit-history{
+  width:100%;
+}
+.visit-history-info>span{
+  display:block;
+  line-height:1.5;
+}
+.add-another-visit{
+  align-self:stretch;
+  justify-content:center;
+}
