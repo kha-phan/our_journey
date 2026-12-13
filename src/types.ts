@@ -21,3 +21,14 @@ export type Visit = {
   travelers: Traveler[]
   note?: string
 }
+
+
+export type PlaceGroup = {
+  id: string
+  place: string
+  city: string
+  country: string
+  coordinates: [number, number]
+  visits: Visit[]
+  travelers: Traveler[]
+}

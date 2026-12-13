@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl'
-import type { Visit } from '../types'
+import type { PlaceGroup } from '../types'
 
 type Props = {
-  visits: Visit[]
+  places: PlaceGroup[]
   displayTravelerIds: string[]
   theme: 'light' | 'dark'
   selectedVisit: string | null
@@ -15,7 +15,7 @@ const styles = {
   dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
 }
 
-export default function MapView({ visits, displayTravelerIds, theme, selectedVisit, onSelect }: Props) {
+export default function MapView({ places, displayTravelerIds, theme, selectedVisit, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef<Map<string, Marker>>(new Map())
@@ -49,37 +49,34 @@ export default function MapView({ visits, displayTravelerIds, theme, selectedVis
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-
     let cancelled = false
     const syncMarkers = () => {
       if (cancelled) return
-
-      // Reconcile the DOM markers against the current filtered result only.
       markersRef.current.forEach(marker => marker.remove())
       markersRef.current.clear()
 
-      visits.forEach((visit) => {
-        const visibleParticipants = displayTravelerIds.length === 0
-          ? visit.travelers
-          : visit.travelers.filter(traveler => displayTravelerIds.includes(traveler.id))
-        const participants = visibleParticipants.length
-          ? visibleParticipants
+      places.forEach(place => {
+        const visibleVisits = place.visits
+        const visiblePeople = place.travelers.filter(person =>
+          displayTravelerIds.length === 0 || displayTravelerIds.includes(person.id)
+        )
+        const participants = visiblePeople.length
+          ? visiblePeople
           : [{ id: 'unknown', icon: '📍', name: 'Unassigned', color: '#64748b' }]
-
         const element = document.createElement('button')
         element.type = 'button'
-        element.className = `rain-marker ${selectedVisit === visit.id ? 'is-selected' : ''}`
-        element.setAttribute('aria-label', `${visit.place}, ${visit.dateLabel}; ${visibleParticipants.map(t => t.name).join(', ') || 'No traveler'}`)
+        element.className = `rain-marker ${selectedVisit === place.id ? 'is-selected' : ''}`
+        element.setAttribute('aria-label', `${place.place}, ${visibleVisits.length} ${visibleVisits.length === 1 ? 'visit' : 'visits'}`)
 
         const halo = document.createElement('span')
         halo.className = 'rain-marker-halo'
         const stack = document.createElement('span')
         stack.className = 'rain-marker-stack'
-        participants.slice(0, 3).forEach((traveler) => {
+        participants.slice(0, 3).forEach(person => {
           const avatar = document.createElement('span')
           avatar.className = 'rain-marker-emoji'
-          avatar.textContent = traveler.icon
-          avatar.style.setProperty('--traveler-color', traveler.color)
+          avatar.textContent = person.icon
+          avatar.style.setProperty('--traveler-color', person.color)
           stack.append(avatar)
         })
         if (participants.length > 3) {
@@ -88,47 +85,48 @@ export default function MapView({ visits, displayTravelerIds, theme, selectedVis
           extra.textContent = `+${participants.length - 3}`
           stack.append(extra)
         }
+        if (visibleVisits.length > 1) {
+          const count = document.createElement('span')
+          count.className = 'marker-visit-count'
+          count.textContent = String(visibleVisits.length)
+          stack.append(count)
+        }
         element.append(halo, stack)
-        element.addEventListener('click', () => onSelectRef.current(visit.id))
+        element.addEventListener('click', () => onSelectRef.current(place.id))
 
         const popupContent = document.createElement('div')
         popupContent.className = 'map-popup'
-        const date = document.createElement('span')
-        date.className = 'popup-date'
-        date.textContent = `${visit.status === 'planned' ? 'PLANNED · ' : ''}${visit.dateLabel}`
+        const count = document.createElement('span')
+        count.className = 'popup-date'
+        count.textContent = `${visibleVisits.length} ${visibleVisits.length === 1 ? 'VISIT' : 'VISITS'}`
         const title = document.createElement('strong')
-        title.textContent = visit.place
-        const country = document.createElement('small')
-        country.textContent = [visit.city, visit.country].filter(Boolean).join(' · ')
-        const people = document.createElement('small')
-        people.textContent = participants.map(t => `${t.icon} ${t.name}`).join('  ')
-        popupContent.append(date, title, country, people)
-
+        title.textContent = place.place
+        const location = document.createElement('small')
+        location.textContent = [place.city, place.country].filter(Boolean).join(' · ')
+        const dates = document.createElement('small')
+        dates.textContent = visibleVisits.map(visit => visit.dateLabel).join(' · ')
+        popupContent.append(count, title, location, dates)
         const popup = new maplibregl.Popup({ offset: 24, closeButton: false, closeOnClick: false, className: 'journey-popup' }).setDOMContent(popupContent)
-        const marker = new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat(visit.coordinates).setPopup(popup).addTo(map)
+        const marker = new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat(place.coordinates).setPopup(popup).addTo(map)
         element.addEventListener('click', () => popup.addTo(map))
-        markersRef.current.set(visit.id, marker)
+        markersRef.current.set(place.id, marker)
       })
 
-      if (visits.length > 1) {
+      if (places.length > 1) {
         const bounds = new maplibregl.LngLatBounds()
-        visits.forEach(visit => bounds.extend(visit.coordinates))
+        places.forEach(place => bounds.extend(place.coordinates))
         map.fitBounds(bounds, { padding: { top: 100, bottom: 100, left: 90, right: 90 }, maxZoom: 6.2, duration: 700 })
-      } else if (visits.length === 1) {
-        map.flyTo({ center: visits[0].coordinates, zoom: 7, duration: 700 })
+      } else if (places.length === 1) {
+        map.flyTo({ center: places[0].coordinates, zoom: 7, duration: 700 })
       }
     }
-
-    // Wait until the map style is ready before the first marker sync. If filters
-    // change while loading, only the newest effect is allowed to draw markers.
     if (map.isStyleLoaded()) syncMarkers()
     else map.once('load', syncMarkers)
-
     return () => {
       cancelled = true
       map.off('load', syncMarkers)
     }
-  }, [visits, displayTravelerIds, selectedVisit, theme])
+  }, [places, displayTravelerIds, selectedVisit, theme])
 
   return <div className="map-canvas" ref={containerRef} />
 }

@@ -212,3 +212,18 @@ button{cursor:pointer}
 .dark .selected-card-country,.dark .selected-card-date{color:#b8d5d4}.dark .empty-state{color:#b3c2c0}.dark .empty-state strong{color:#f0f5f3}
 .dark .journey-card:hover,.dark .traveler-chip:hover{background:rgba(155,203,208,.08)}
 @media(max-width:680px){.topbar-actions{gap:8px}.header-action-button,.mobile-menu-button{width:36px;height:36px}}
+
+
+/* A single place marker can represent several independent visits. */
+.marker-visit-count{display:grid;place-items:center;min-width:17px;height:17px;margin-left:3px;padding:0 4px;border-radius:10px;background:#526f70;color:white;font-size:9px;font-weight:700}
+.selected-place-history{width:min(365px,calc(100% - 30px));max-height:min(58vh,460px);overflow:auto}
+.selected-card-heading{display:flex;align-items:center;gap:11px;padding-right:22px}
+.visit-history{margin-top:12px;border-top:1px solid var(--line)}
+.visit-history-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.visit-history-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px;font-size:10px;color:var(--muted)}
+.visit-history-info small{font-size:10px;line-height:1.45;color:var(--text)}
+.visit-history-actions{display:flex;gap:4px}
+.visit-history-actions button{width:27px;height:27px;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--muted)}
+.visit-history-actions button:hover{color:var(--accent);border-color:var(--accent)}
+.add-another-visit{display:flex;align-items:center;gap:6px;margin-top:11px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--accent);font-size:10px;font-weight:700}
+.add-another-visit:hover{border-color:var(--accent);background:var(--accent-soft)}

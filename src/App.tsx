@@ -8,6 +8,7 @@ import MapView from './components/MapView'
 import PlaceSearch, { type PlaceSuggestion } from './components/PlaceSearch'
 import { editRequest, loadTravelData } from './lib/api'
 import type { Traveler, Visit } from './types'
+import { groupVisits } from './lib/groupVisits'
 
 type JourneyForm = {
   place: string
@@ -96,11 +97,7 @@ export default function App() {
     return travelerMatch && yearMatch && countryMatch && statusMatch
   }), [selectedTravelerIds, yearFilter, countryFilter, statusFilter, visits])
 
-  const displayedTravelers = (visit: Visit) => selectedTravelerIds.length === 0
-    ? visit.travelers
-    : visit.travelers.filter(traveler => selectedTravelerIds.includes(traveler.id))
-
-  function toggleTraveler(travelerId: string) {
+    function toggleTraveler(travelerId: string) {
     setSelectedTravelerIds(current => current.includes(travelerId)
       ? current.filter(id => id !== travelerId)
       : [...current, travelerId])
@@ -111,8 +108,9 @@ export default function App() {
     if (selectedVisit && !visibleVisits.some(visit => visit.id === selectedVisit)) setSelectedVisit(null)
   }, [selectedVisit, visibleVisits])
 
-  const selected = visibleVisits.find((visit) => visit.id === selectedVisit)
-  const totalCountries = new Set(visibleVisits.map((visit) => visit.country).filter(Boolean)).size
+  const visiblePlaces = useMemo(() => groupVisits(visibleVisits), [visibleVisits])
+  const selected = visiblePlaces.find((place) => place.id === selectedVisit)
+  const totalCountries = new Set(visiblePlaces.map((place) => place.country).filter(Boolean)).size
 
   function openEditor() {
     setEditorError('')
@@ -285,33 +283,36 @@ export default function App() {
           </div>
 
           <div className="stats-row">
-            <div><strong>{visibleVisits.length.toString().padStart(2, '0')}</strong><span>PLACES</span></div>
+            <div><strong>{visiblePlaces.length.toString().padStart(2, '0')}</strong><span>PLACES</span></div>
             <div><strong>{totalCountries.toString().padStart(2, '0')}</strong><span>COUNTRIES</span></div>
-            <div><strong>{visibleVisits.filter(v => v.status === 'visited').length.toString().padStart(2, '0')}</strong><span>VISITED</span></div>
+            <div><strong>{visiblePlaces.filter(place => place.visits.some(v => v.status === 'visited')).length.toString().padStart(2, '0')}</strong><span>VISITED</span></div>
           </div>
 
           <div className="journeys-section">
-            <div className="section-heading"><span>PLACES ({visibleVisits.length})</span></div>
+            <div className="section-heading"><span>PLACES ({visiblePlaces.length})</span></div>
             {loading ? <div className="empty-state"><LoaderCircle className="spin" size={20} /><p>Loading our memories…</p></div> : null}
             {loadError ? <div className="empty-state error-state"><strong>Map data unavailable</strong><p>{loadError}</p><button className="text-action" onClick={() => void refresh()}>Try again</button></div> : null}
-            {!loading && !loadError && visibleVisits.length === 0 ? (
+            {!loading && !loadError && visiblePlaces.length === 0 ? (
               <div className="empty-state"><span className="empty-icon">♡</span><strong>No places found</strong><p>Try another filter or add a place.</p></div>
             ) : null}
-            {visibleVisits.map((visit, index) => (
-              <div className="journey-item" key={visit.id}>
-                <button className={`journey-card ${visit.id === selectedVisit ? 'journey-selected' : ''}`} onClick={() => { setSelectedVisit(visit.id); setMobilePanelOpen(false) }}>
-                  <span className="journey-index">{String(index + 1).padStart(2, '0')}</span>
-                  <span className="journey-content">
-                    <span className="journey-date"><CalendarDays size={12} /> {visit.dateLabel} {visit.status === 'planned' ? '· PLANNED' : ''}</span>
-                    <strong>{visit.place}</strong>
-                    <span className="journey-summary">{[visit.city, visit.country].filter(Boolean).join(' · ')}</span>
-                    <span className="journey-places">{visit.travelers.map(t => `${t.icon} ${t.name}`).join(' · ') || 'No traveler selected'}</span>
-                  </span>
-                  <ChevronRight className="journey-arrow" size={16} />
-                </button>
-                {editCode && <div className="journey-actions"><button onClick={() => startEditJourney(visit)} aria-label={`Edit ${visit.place}`} title="Edit"><Pencil size={13} /></button><button onClick={() => void deleteJourney(visit)} aria-label={`Delete ${visit.place}`} title="Delete" disabled={saving}><Trash2 size={13} /></button></div>}
-              </div>
-            ))}
+            {visiblePlaces.map((place, index) => {
+              const latest = place.visits[0]
+              const people = place.travelers.filter(person => selectedTravelerIds.length === 0 || selectedTravelerIds.includes(person.id))
+              return (
+                <div className="journey-item" key={place.id}>
+                  <button className={`journey-card ${place.id === selectedVisit ? 'journey-selected' : ''}`} onClick={() => { setSelectedVisit(place.id); setMobilePanelOpen(false) }}>
+                    <span className="journey-index">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="journey-content">
+                      <span className="journey-date"><CalendarDays size={12} /> {place.visits.length} {place.visits.length === 1 ? 'VISIT' : 'VISITS'} · LAST {latest.dateLabel}</span>
+                      <strong>{place.place}</strong>
+                      <span className="journey-summary">{[place.city, place.country].filter(Boolean).join(' · ')}</span>
+                      <span className="journey-places">{people.map(t => `${t.icon} ${t.name}`).join(' · ') || 'No traveler selected'}</span>
+                    </span>
+                    <ChevronRight className="journey-arrow" size={16} />
+                  </button>
+                </div>
+              )
+            })}
           </div>
 
           <div className="sidebar-footer"><span>Shared between friends.</span></div>
@@ -320,15 +321,33 @@ export default function App() {
         <section className="map-stage" aria-label="Travel map">
           <div className="map-topline">
             <div className="map-location-label"><Compass size={14} /><span>OUR PLACES</span></div>
-            <div className="map-counter"><span className="counter-dot" /> {visibleVisits.length} {visibleVisits.length === 1 ? 'PLACE' : 'PLACES'} MARKED</div>
+            <div className="map-counter"><span className="counter-dot" /> {visiblePlaces.length} {visiblePlaces.length === 1 ? 'PLACE' : 'PLACES'} MARKED</div>
           </div>
-          <MapView visits={visibleVisits} displayTravelerIds={selectedTravelerIds} theme={theme} selectedVisit={selectedVisit} onSelect={setSelectedVisit} />
+          <MapView places={visiblePlaces} displayTravelerIds={selectedTravelerIds} theme={theme} selectedVisit={selectedVisit} onSelect={setSelectedVisit} />
           
           {selected && (
-            <div className="selected-place-card">
+            <div className="selected-place-card selected-place-history">
               <button className="close-card" onClick={() => setSelectedVisit(null)} aria-label="Close selected place"><X size={15} /></button>
-              <div className="selected-card-icon">{displayedTravelers(selected).map(t => t.icon).join('') || '📍'}</div>
-              <div><span className="selected-card-date">{selected.dateLabel}{selected.status === 'planned' ? ' · PLANNED' : ''}</span><strong>{selected.place}</strong><span className="selected-card-country">{[selected.country, selected.city].filter(Boolean).join(' · ')}</span></div>
+              <div className="selected-card-heading">
+                <div className="selected-card-icon">{selected.travelers.filter(t => selectedTravelerIds.length === 0 || selectedTravelerIds.includes(t.id)).map(t => t.icon).join('') || '📍'}</div>
+                <div><span className="selected-card-date">{selected.visits.length} {selected.visits.length === 1 ? 'VISIT' : 'VISITS'}</span><strong>{selected.place}</strong><span className="selected-card-country">{[selected.city, selected.country].filter(Boolean).join(' · ')}</span></div>
+              </div>
+              <div className="visit-history">
+                {selected.visits.map(visit => (
+                  <div className="visit-history-row" key={visit.id}>
+                    <div className="visit-history-info">
+                      <span className="selected-card-date">{visit.dateLabel}{visit.status === 'planned' ? ' · PLANNED' : ''}</span>
+                      <span>{visit.travelers.map(t => `${t.icon} ${t.name}`).join(' · ') || 'No traveler selected'}</span>
+                      {visit.note && <small>{visit.note}</small>}
+                    </div>
+                    {editCode && <div className="visit-history-actions">
+                      <button onClick={() => startEditJourney(visit)} aria-label={`Edit visit ${visit.dateLabel}`} title="Edit visit"><Pencil size={13} /></button>
+                      <button onClick={() => void deleteJourney(visit)} aria-label={`Delete visit ${visit.dateLabel}`} title="Delete visit" disabled={saving}><Trash2 size={13} /></button>
+                    </div>}
+                  </div>
+                ))}
+              </div>
+              {editCode && <button className="add-another-visit" onClick={() => { startNewJourney(); setForm(current => ({ ...current, place: selected.place, city: selected.city, country: selected.country, latitude: String(selected.coordinates[1]), longitude: String(selected.coordinates[0]) })); setEditorOpen(true) }}><Plus size={14} /> Add another visit</button>}
             </div>
           )}
           <div className="map-credit">MAP DATA © OPENSTREETMAP · CARTO</div>
