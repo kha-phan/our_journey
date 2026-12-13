@@ -1,0 +1,89 @@
+import { useEffect, useRef } from 'react'
+import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl'
+import type { Visit } from '../types'
+
+type Props = {
+  visits: Visit[]
+  theme: 'light' | 'dark'
+  selectedVisit: string | null
+  onSelect: (id: string | null) => void
+}
+
+const styles = {
+  light: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+  dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+}
+
+export default function MapView({ visits, theme, selectedVisit, onSelect }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<MapLibreMap | null>(null)
+  const markersRef = useRef<Map<string, Marker>>(new Map())
+  const onSelectRef = useRef(onSelect)
+
+  useEffect(() => { onSelectRef.current = onSelect }, [onSelect])
+
+  useEffect(() => {
+    if (!containerRef.current) return
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: styles[theme],
+      center: [108.2, 14.2],
+      zoom: 5.2,
+      minZoom: 2,
+      maxZoom: 16,
+      attributionControl: false,
+      cooperativeGestures: true,
+    })
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left')
+    mapRef.current = map
+    return () => {
+      markersRef.current.forEach(marker => marker.remove())
+      markersRef.current.clear()
+      map.remove()
+      mapRef.current = null
+    }
+  }, [theme])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    markersRef.current.forEach(marker => marker.remove())
+    markersRef.current.clear()
+
+    visits.forEach((visit) => {
+      const element = document.createElement('button')
+      element.type = 'button'
+      element.className = `rain-marker ${selectedVisit === visit.id ? 'is-selected' : ''}`
+      element.setAttribute('aria-label', `Rainee visited ${visit.place}, ${visit.dateLabel}`)
+      element.innerHTML = '<span class="rain-marker-halo"></span><span class="rain-marker-emoji">🌧️</span>'
+      element.addEventListener('click', () => onSelectRef.current(visit.id))
+
+      const popupContent = document.createElement('div')
+      popupContent.className = 'map-popup'
+      const date = document.createElement('span')
+      date.className = 'popup-date'
+      date.textContent = visit.dateLabel
+      const title = document.createElement('strong')
+      title.textContent = visit.place
+      const country = document.createElement('small')
+      country.textContent = visit.country
+      popupContent.append(date, title, country)
+
+      const popup = new maplibregl.Popup({ offset: 22, closeButton: false, closeOnClick: false, className: 'journey-popup' }).setDOMContent(popupContent)
+      const marker = new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat(visit.coordinates).setPopup(popup).addTo(map)
+      element.addEventListener('click', () => popup.addTo(map))
+      markersRef.current.set(visit.id, marker)
+    })
+
+    if (visits.length > 1) {
+      const bounds = new maplibregl.LngLatBounds()
+      visits.forEach(visit => bounds.extend(visit.coordinates))
+      map.fitBounds(bounds, { padding: { top: 100, bottom: 100, left: 90, right: 90 }, maxZoom: 6.2, duration: 700 })
+    } else if (visits.length === 1) {
+      map.flyTo({ center: visits[0].coordinates, zoom: 7, duration: 700 })
+    }
+  }, [visits, selectedVisit])
+
+  return <div className="map-canvas" ref={containerRef} />
+}
