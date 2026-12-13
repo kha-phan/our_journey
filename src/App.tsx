@@ -317,8 +317,7 @@ export default function App() {
                     </span>
                     <ChevronRight className="journey-arrow" size={16} />
                   </button>
-                </div>
-                {selected?.id === place.id && (
+                  {selected?.id === place.id && (
                   <div className="selected-place-card selected-place-history">
                     <button className="close-card" onClick={() => setSelectedVisit(null)} aria-label="Close selected place"><X size={15} /></button>
                     <div className="selected-card-heading">
@@ -342,7 +341,8 @@ export default function App() {
                     </div>
                     {editCode && <button className="add-another-visit" onClick={() => { startNewJourney(); setForm(current => ({ ...current, place: selected.place, city: selected.city, country: selected.country, latitude: String(selected.coordinates[1]), longitude: String(selected.coordinates[0]) })); setEditorOpen(true) }}><Plus size={14} /> Add another visit</button>}
                   </div>
-                )}
+                  )}
+                </div>
               )
             })}
           </div>
