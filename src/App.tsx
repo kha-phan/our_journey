@@ -79,7 +79,7 @@ export default function App() {
     return true
   }), [filter, visits])
 
-  const selected = visits.find((visit) => visit.id === selectedVisit)
+  const selected = visibleVisits.find((visit) => visit.id === selectedVisit)
   const totalCountries = new Set(visibleVisits.map((visit) => visit.country).filter(Boolean)).size
 
   function openEditor() {
