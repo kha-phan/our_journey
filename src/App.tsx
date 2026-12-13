@@ -386,14 +386,14 @@ export default function App() {
                   <div className="editor-section-title"><MapPin size={15} /> {editingId ? 'Edit a place' : 'Add a place'}</div>
                   <div className="form-grid">
                     <div className="span-2"><PlaceSearch value={form.place} selectedCoordinates={form.latitude !== '' && form.longitude !== '' ? [Number(form.longitude), Number(form.latitude)] : null} onSelect={(place: PlaceSuggestion) => setForm(current => ({ ...current, place: place.name, city: place.city, country: place.country, latitude: String(place.latitude), longitude: String(place.longitude) }))} onClear={(query: string) => setForm(current => ({ ...current, place: query, city: '', country: '', latitude: '', longitude: '' }))} /></div>
-                    <label>City<input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} placeholder="City" /></label>
-                    <label>Country<input value={form.country} onChange={e => setForm({ ...form, country: e.target.value })} placeholder="Country" /></label>
+                    <label>City / province<input value={form.city} readOnly placeholder="Auto-filled from map selection" /></label>
+                    <label>Country<input value={form.country} readOnly placeholder="Auto-filled from map selection" /></label>
                     <label>Start month<input type="month" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} /></label>
                     <label>End month<input type="month" min={form.startDate || undefined} value={form.endDate} onChange={e => setForm({ ...form, endDate: e.target.value })} /></label>
                     <label className="span-2">Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as 'planned' | 'visited' })}><option value="visited">Already visited</option><option value="planned">Planned destination</option></select></label>
                     <label className="span-2">Note<textarea rows={2} value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="A little note about this place…" maxLength={1000} /></label>
                   </div>
-                  <p className="field-hint">Choose a suggested result to place the marker. You can adjust the city and country if needed.</p>
+                  <p className="field-hint">Choose a map suggestion to save its exact coordinates. City / province and country are taken from that same geographic result, so they cannot drift away from the marker. To move a marker, search and select the correct location again.</p>
                   <div className="editor-section-title"><Users size={15} /> Who went there?</div>
                   <div className="participant-picker">
                     {travelers.map(t => <label key={t.id} className="participant-option"><input type="checkbox" checked={form.participantIds.includes(t.id)} onChange={e => setForm({ ...form, participantIds: e.target.checked ? [...form.participantIds, t.id] : form.participantIds.filter(id => id !== t.id) })} /><span>{t.icon}</span>{t.name}</label>)}
