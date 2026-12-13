@@ -165,10 +165,9 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
     }
   }, [places, displayTravelerIds, selectedVisit, theme])
 
-  // Frame the selected place together with nearby destinations. The local
-  // bounds adapt to the density of places instead of forcing one zoom level
-  // across Vietnam; this keeps nearby options (e.g. Hue/Da Nang) discoverable
-  // while avoiding a country-wide view when exploring the south.
+  // Frame the selected place with genuinely nearby destinations. A tighter
+  // radius prevents southern coastal locations from being grouped into one
+  // oversized regional view, while still keeping neighboring cities visible.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !selectedVisit) return
@@ -186,10 +185,11 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
       return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
     }
 
-    // Include close-by pins within a practical day-trip / neighboring-city
-    // radius. Keep the selected pin in every case.
+    // Include close-by pins within a practical neighboring-city radius.
+    // 140 km keeps Da Nang/Hue and nearby southern destinations in context
+    // without zooming out across most of southern Vietnam.
     const nearby = places.filter(place =>
-      distanceKm(selected.coordinates, place.coordinates) <= 260
+      distanceKm(selected.coordinates, place.coordinates) <= 140
     )
     const bounds = new maplibregl.LngLatBounds()
     nearby.forEach(place => bounds.extend(place.coordinates))
