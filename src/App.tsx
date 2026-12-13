@@ -41,6 +41,9 @@ function monthToDate(value: string, end = false): string | null {
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [filter, setFilter] = useState('all')
+  const [yearFilter, setYearFilter] = useState('all')
+  const [countryFilter, setCountryFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [selectedVisit, setSelectedVisit] = useState<string | null>(null)
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false)
@@ -75,11 +78,26 @@ export default function App() {
 
   useEffect(() => { void refresh() }, [])
 
+  const availableYears = useMemo(
+    () => [...new Set(visits.map(visit => visit.startDate?.slice(0, 4)).filter((year): year is string => Boolean(year)))].sort((a, b) => b.localeCompare(a)),
+    [visits],
+  )
+  const availableCountries = useMemo(
+    () => [...new Set(visits.map(visit => visit.country.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [visits],
+  )
   const visibleVisits = useMemo(() => visits.filter((visit) => {
-    if (filter === 'together') return visit.travelerIds.length > 1
-    if (filter !== 'all') return visit.travelerIds.includes(filter)
-    return true
-  }), [filter, visits])
+    const travelerMatch = filter === 'all'
+      || (filter === 'together' ? visit.travelers.length > 1 : visit.travelers.some(traveler => traveler.id === filter))
+    const yearMatch = yearFilter === 'all' || visit.startDate.slice(0, 4) === yearFilter
+    const countryMatch = countryFilter === 'all' || visit.country.trim() === countryFilter
+    const statusMatch = statusFilter === 'all' || visit.status === statusFilter
+    return travelerMatch && yearMatch && countryMatch && statusMatch
+  }), [filter, yearFilter, countryFilter, statusFilter, visits])
+
+  useEffect(() => {
+    if (selectedVisit && !visibleVisits.some(visit => visit.id === selectedVisit)) setSelectedVisit(null)
+  }, [selectedVisit, visibleVisits])
 
   const selected = visibleVisits.find((visit) => visit.id === selectedVisit)
   const totalCountries = new Set(visibleVisits.map((visit) => visit.country).filter(Boolean)).size
@@ -239,18 +257,26 @@ export default function App() {
           <div className="filter-section">
             <div className="section-heading"><span>TRAVELERS</span><Users size={14} /></div>
             <div className="traveler-filters">
-              <button className={`traveler-chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
+              <button className={`traveler-chip ${filter === 'all' ? 'active' : ''}`} onClick={() => { setFilter('all'); setSelectedVisit(null) }}>
                 <span className="chip-avatar all-avatar"><Globe2 size={13} /></span> Everyone
               </button>
               {travelers.map((traveler) => (
-                <button key={traveler.id} className={`traveler-chip ${filter === traveler.id ? 'active' : ''}`} onClick={() => setFilter(traveler.id)}>
+                <button key={traveler.id} className={`traveler-chip ${filter === traveler.id ? 'active' : ''}`} onClick={() => { setFilter(traveler.id); setSelectedVisit(null) }}>
                   <span className="chip-avatar" style={{ background: `${traveler.color}22` }}>{traveler.icon}</span> {traveler.name}
                 </button>
               ))}
-              <button className={`traveler-chip together-chip ${filter === 'together' ? 'active' : ''}`} onClick={() => setFilter('together')}>
+              <button className={`traveler-chip together-chip ${filter === 'together' ? 'active' : ''}`} onClick={() => { setFilter('together'); setSelectedVisit(null) }}>
                 <span className="chip-avatar together-avatar"><Heart size={12} fill="currentColor" /></span> Together
               </button>
             </div>
+          </div>
+
+          <div className="place-filters">
+            <div className="section-heading"><span>FILTER PLACES</span></div>
+            <label>Year<select value={yearFilter} onChange={event => { setYearFilter(event.target.value); setSelectedVisit(null) }}><option value="all">All years</option>{availableYears.map(year => <option key={year} value={year}>{year}</option>)}</select></label>
+            <label>Country<select value={countryFilter} onChange={event => { setCountryFilter(event.target.value); setSelectedVisit(null) }}><option value="all">All countries</option>{availableCountries.map(country => <option key={country} value={country}>{country}</option>)}</select></label>
+            <label>Status<select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setSelectedVisit(null) }}><option value="all">All places</option><option value="visited">Visited</option><option value="planned">Planned</option></select></label>
+            {(yearFilter !== 'all' || countryFilter !== 'all' || statusFilter !== 'all') && <button className="clear-filters" onClick={() => { setYearFilter('all'); setCountryFilter('all'); setStatusFilter('all'); setSelectedVisit(null) }}>Clear filters</button>}
           </div>
 
           <div className="stats-row">
@@ -260,7 +286,7 @@ export default function App() {
           </div>
 
           <div className="journeys-section">
-            <div className="section-heading"><span>PLACES</span></div>
+            <div className="section-heading"><span>PLACES ({visibleVisits.length})</span></div>
             {loading ? <div className="empty-state"><LoaderCircle className="spin" size={20} /><p>Loading our memories…</p></div> : null}
             {loadError ? <div className="empty-state error-state"><strong>Map data unavailable</strong><p>{loadError}</p><button className="text-action" onClick={() => void refresh()}>Try again</button></div> : null}
             {!loading && !loadError && visibleVisits.length === 0 ? (
