@@ -88,10 +88,10 @@ export default function App() {
     [visits],
   )
   const visibleVisits = useMemo(() => visits.filter((visit) => {
-    // Multiple selected travelers use OR logic: a place appears if at least
-    // one selected traveler participated. No selection means Everyone.
+    // Multiple selected travelers use AND logic: every selected traveler
+    // must have participated in this specific visit. No selection means Everyone.
     const travelerMatch = selectedTravelerIds.length === 0
-      || visit.travelers.some(traveler => selectedTravelerIds.includes(traveler.id))
+      || selectedTravelerIds.every(id => visit.travelers.some(traveler => traveler.id === id))
     const yearMatch = yearFilter === 'all' || visit.startDate.slice(0, 4) === yearFilter
     const countryMatch = countryFilter === 'all' || visit.country.trim() === countryFilter
     const statusMatch = statusFilter === 'all' || visit.status === statusFilter
