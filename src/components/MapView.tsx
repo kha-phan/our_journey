@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl'
 import type { PlaceGroup } from '../types'
 
@@ -23,10 +23,15 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
 
   useEffect(() => { onSelectRef.current = onSelect }, [onSelect])
 
+  // Create the map once per theme. Observe its actual container rather than
+  // relying only on window resize: the sidebar and responsive layout can
+  // change the map's dimensions without resizing the browser window.
   useEffect(() => {
-    if (!containerRef.current) return
+    const container = containerRef.current
+    if (!container) return
+
     const map = new maplibregl.Map({
-      container: containerRef.current,
+      container,
       style: styles[theme],
       center: [108.2, 14.2],
       zoom: 5.2,
@@ -38,7 +43,21 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left')
     mapRef.current = map
+
+    let resizeFrame = 0
+    const resizeMap = () => {
+      cancelAnimationFrame(resizeFrame)
+      resizeFrame = requestAnimationFrame(() => {
+        if (mapRef.current === map) map.resize()
+      })
+    }
+    const observer = new ResizeObserver(resizeMap)
+    observer.observe(container)
+    map.once('load', resizeMap)
+
     return () => {
+      observer.disconnect()
+      cancelAnimationFrame(resizeFrame)
       markersRef.current.forEach(marker => marker.remove())
       markersRef.current.clear()
       map.remove()
@@ -46,12 +65,21 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
     }
   }, [theme])
 
+  // A stable coordinate signature prevents selecting a place or changing
+  // traveler icons from unexpectedly reframing the map.
+  const coordinateSignature = useMemo(
+    () => places.map(place => `${place.id}:${place.coordinates[0]},${place.coordinates[1]}`).join('|'),
+    [places],
+  )
+
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
+
     let cancelled = false
     const syncMarkers = () => {
-      if (cancelled) return
+      if (cancelled || mapRef.current !== map) return
+
       markersRef.current.forEach(marker => marker.remove())
       markersRef.current.clear()
 
@@ -63,6 +91,7 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
         const participants = visiblePeople.length
           ? visiblePeople
           : [{ id: 'unknown', icon: '📍', name: 'Unassigned', color: '#64748b' }]
+
         const element = document.createElement('button')
         element.type = 'button'
         element.className = `rain-marker ${selectedVisit === place.id ? 'is-selected' : ''}`
@@ -106,27 +135,61 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
         const dates = document.createElement('small')
         dates.textContent = visibleVisits.map(visit => visit.dateLabel).join(' · ')
         popupContent.append(count, title, location, dates)
-        const popup = new maplibregl.Popup({ offset: 24, closeButton: false, closeOnClick: false, className: 'journey-popup' }).setDOMContent(popupContent)
-        const marker = new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat(place.coordinates).setPopup(popup).addTo(map)
+
+        const popup = new maplibregl.Popup({
+          offset: 24,
+          closeButton: false,
+          closeOnClick: false,
+          className: 'journey-popup',
+        }).setDOMContent(popupContent)
+        const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
+          .setLngLat(place.coordinates)
+          .setPopup(popup)
+          .addTo(map)
         element.addEventListener('click', () => popup.addTo(map))
         markersRef.current.set(place.id, marker)
       })
-
-      if (places.length > 1) {
-        const bounds = new maplibregl.LngLatBounds()
-        places.forEach(place => bounds.extend(place.coordinates))
-        map.fitBounds(bounds, { padding: { top: 100, bottom: 100, left: 90, right: 90 }, maxZoom: 6.2, duration: 700 })
-      } else if (places.length === 1) {
-        map.flyTo({ center: places[0].coordinates, zoom: 7, duration: 700 })
-      }
     }
+
     if (map.isStyleLoaded()) syncMarkers()
     else map.once('load', syncMarkers)
+
     return () => {
       cancelled = true
       map.off('load', syncMarkers)
     }
   }, [places, displayTravelerIds, selectedVisit, theme])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !coordinateSignature) return
+
+    let cancelled = false
+    const fitPlaces = () => {
+      if (cancelled || mapRef.current !== map) return
+      // Resize first so fitBounds calculates against the current viewport.
+      map.resize()
+      if (places.length > 1) {
+        const bounds = new maplibregl.LngLatBounds()
+        places.forEach(place => bounds.extend(place.coordinates))
+        map.fitBounds(bounds, {
+          padding: { top: 100, bottom: 100, left: 90, right: 90 },
+          maxZoom: 6.2,
+          duration: 700,
+        })
+      } else if (places.length === 1) {
+        map.flyTo({ center: places[0].coordinates, zoom: 7, duration: 700 })
+      }
+    }
+
+    if (map.isStyleLoaded()) fitPlaces()
+    else map.once('load', fitPlaces)
+
+    return () => {
+      cancelled = true
+      map.off('load', fitPlaces)
+    }
+  }, [coordinateSignature, theme])
 
   return <div className="map-canvas" ref={containerRef} />
 }
