@@ -1,24 +1,207 @@
-import { useMemo, useState } from 'react'
-import { CloudRain, Compass, Moon, Sun, Users, ChevronRight, CalendarDays, Globe2, Heart, Menu, X } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import {
+  CloudRain, Compass, Moon, Sun, Users, ChevronRight, CalendarDays,
+  Globe2, Heart, Menu, X, Pencil, Plus, Lock, LogOut, Save, Trash2,
+  MapPin, LoaderCircle, UserPlus,
+} from 'lucide-react'
 import MapView from './components/MapView'
-import { travelers, trips, visits } from './data/trips'
+import { editRequest, loadTravelData } from './lib/api'
+import type { Traveler, Visit } from './types'
 
-type Filter = 'all' | 'rainee' | 'together'
+type JourneyForm = {
+  place: string
+  city: string
+  country: string
+  latitude: string
+  longitude: string
+  startDate: string
+  endDate: string
+  status: 'planned' | 'visited'
+  note: string
+  participantIds: string[]
+}
+
+const emptyJourney = (): JourneyForm => ({
+  place: '', city: '', country: 'Vietnam', latitude: '', longitude: '',
+  startDate: '', endDate: '', status: 'visited', note: '', participantIds: [],
+})
+
+const iconChoices = ['☁️', '🍃', '🌿', '🌸', '🐚', '🏔️', '🌊', '🦋', '⭐', '🧭', '🌻', '🐾']
+
+function monthToDate(value: string, end = false): string | null {
+  if (!value) return null
+  const [year, month] = value.split('-').map(Number)
+  if (!year || !month) return null
+  if (!end) return `${value}-01`
+  const lastDay = new Date(year, month, 0).getDate()
+  return `${value}-${String(lastDay).padStart(2, '0')}`
+}
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState('all')
   const [selectedVisit, setSelectedVisit] = useState<string | null>(null)
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
+  const [travelers, setTravelers] = useState<Traveler[]>([])
+  const [visits, setVisits] = useState<Visit[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editCode, setEditCode] = useState('')
+  const [codeInput, setCodeInput] = useState('')
+  const [editorError, setEditorError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [form, setForm] = useState<JourneyForm>(emptyJourney())
+  const [travelerName, setTravelerName] = useState('')
+  const [travelerIcon, setTravelerIcon] = useState('🍃')
+  const [notice, setNotice] = useState('')
+
+  async function refresh() {
+    setLoading(true)
+    setLoadError('')
+    try {
+      const data = await loadTravelData()
+      setTravelers(data.travelers)
+      setVisits(data.visits)
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Could not load travel data.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void refresh() }, [])
 
   const visibleVisits = useMemo(() => visits.filter((visit) => {
-    if (filter === 'rainee') return visit.travelerIds.includes('rainee')
     if (filter === 'together') return visit.travelerIds.length > 1
+    if (filter !== 'all') return visit.travelerIds.includes(filter)
     return true
-  }), [filter])
+  }), [filter, visits])
 
   const selected = visits.find((visit) => visit.id === selectedVisit)
-  const totalCountries = new Set(visibleVisits.map((visit) => visit.country)).size
+  const totalCountries = new Set(visibleVisits.map((visit) => visit.country).filter(Boolean)).size
+
+  function openEditor() {
+    setEditorError('')
+    setNotice('')
+    setEditorOpen(true)
+  }
+
+  async function verifyCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaving(true)
+    setEditorError('')
+    try {
+      await editRequest(codeInput, { action: 'verify' })
+      setEditCode(codeInput)
+      setCodeInput('')
+      setNotice('Editing access unlocked for this browser session.')
+    } catch (error) {
+      setEditorError(error instanceof Error ? error.message : 'Could not verify the editing code.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function startNewJourney() {
+    setEditingId(null)
+    setForm(emptyJourney())
+    setEditorError('')
+  }
+
+  function startEditJourney(visit: Visit) {
+    setEditingId(visit.id)
+    setForm({
+      place: visit.place,
+      city: visit.city,
+      country: visit.country,
+      latitude: String(visit.coordinates[1]),
+      longitude: String(visit.coordinates[0]),
+      startDate: visit.startDate,
+      endDate: visit.endDate || '',
+      status: visit.status,
+      note: visit.note || '',
+      participantIds: [...visit.travelerIds],
+    })
+    setEditorOpen(true)
+    setEditorError('')
+  }
+
+  async function saveJourney(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editCode) return
+    if (!form.place.trim() || form.latitude === '' || form.longitude === '') {
+      setEditorError('Place name and map coordinates are required.')
+      return
+    }
+    setSaving(true)
+    setEditorError('')
+    try {
+      await editRequest(editCode, {
+        action: 'save_journey',
+        ...(editingId ? { id: editingId } : {}),
+        place_name: form.place.trim(),
+        city: form.city.trim(),
+        country: form.country.trim(),
+        latitude: Number(form.latitude),
+        longitude: Number(form.longitude),
+        start_date: monthToDate(form.startDate),
+        end_date: monthToDate(form.endDate, true),
+        date_precision: form.startDate ? 'month' : 'unknown',
+        status: form.status,
+        note: form.note.trim(),
+        participant_ids: form.participantIds,
+      })
+      await refresh()
+      setNotice(editingId ? 'Place updated.' : 'Place added to the map.')
+      startNewJourney()
+    } catch (error) {
+      setEditorError(error instanceof Error ? error.message : 'Could not save this place.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function addTraveler(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editCode || !travelerName.trim()) return
+    setSaving(true)
+    setEditorError('')
+    try {
+      const slugBase = travelerName.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      await editRequest(editCode, {
+        action: 'save_traveler',
+        name: travelerName.trim(),
+        icon: travelerIcon,
+        color: '#64748b',
+        slug: `${slugBase || 'traveler'}-${Date.now().toString(36)}`,
+      })
+      setTravelerName('')
+      await refresh()
+      setNotice('Traveler added.')
+    } catch (error) {
+      setEditorError(error instanceof Error ? error.message : 'Could not add this traveler.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function deleteJourney(visit: Visit) {
+    if (!editCode || !window.confirm(`Remove ${visit.place} from the map?`)) return
+    setSaving(true)
+    setEditorError('')
+    try {
+      await editRequest(editCode, { action: 'delete_journey', id: visit.id })
+      if (selectedVisit === visit.id) setSelectedVisit(null)
+      await refresh()
+      setNotice('Place removed from the map.')
+    } catch (error) {
+      setEditorError(error instanceof Error ? error.message : 'Could not remove this place.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <main className={`app-shell ${theme}`}>
@@ -29,13 +212,19 @@ export default function App() {
         </a>
         <div className="topbar-center"><span className="live-dot" /> OUR LITTLE ATLAS <span className="topbar-year">· 2026</span></div>
         <div className="topbar-actions">
+          <button className="icon-button edit-toggle" onClick={openEditor} aria-label="Edit travel map" title="Edit map">
+            <Pencil size={16} />
+          </button>
           <button className="icon-button theme-toggle" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="Toggle color theme">
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
           <button className="icon-button mobile-menu-button" onClick={() => setMobilePanelOpen(!mobilePanelOpen)} aria-label="Toggle trip list">
             {mobilePanelOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
-          <div className="avatar-stack"><span className="avatar rainee-avatar">🌧️</span><span className="avatar add-avatar">+</span></div>
+          <div className="avatar-stack">
+            {travelers.slice(0, 3).map((traveler) => <span key={traveler.id} className="avatar" title={traveler.name}>{traveler.icon}</span>)}
+            <span className="avatar add-avatar">+</span>
+          </div>
         </div>
       </header>
 
@@ -54,8 +243,8 @@ export default function App() {
                 <span className="chip-avatar all-avatar"><Globe2 size={13} /></span> Everyone
               </button>
               {travelers.map((traveler) => (
-                <button key={traveler.id} className={`traveler-chip ${filter === traveler.id ? 'active' : ''}`} onClick={() => setFilter(traveler.id as Filter)}>
-                  <span className="chip-avatar rain-avatar">🌧️</span> {traveler.name}
+                <button key={traveler.id} className={`traveler-chip ${filter === traveler.id ? 'active' : ''}`} onClick={() => setFilter(traveler.id)}>
+                  <span className="chip-avatar" style={{ background: `${traveler.color}22` }}>{traveler.icon}</span> {traveler.name}
                 </button>
               ))}
               <button className={`traveler-chip together-chip ${filter === 'together' ? 'active' : ''}`} onClick={() => setFilter('together')}>
@@ -67,30 +256,31 @@ export default function App() {
           <div className="stats-row">
             <div><strong>{visibleVisits.length.toString().padStart(2, '0')}</strong><span>PLACES</span></div>
             <div><strong>{totalCountries.toString().padStart(2, '0')}</strong><span>COUNTRIES</span></div>
-            <div><strong>{filter === 'together' ? new Set(visibleVisits.map(v => v.tripId)).size : trips.length.toString().padStart(2, '0')}</strong><span>JOURNEYS</span></div>
+            <div><strong>{visibleVisits.filter(v => v.status === 'visited').length.toString().padStart(2, '0')}</strong><span>VISITED</span></div>
           </div>
 
           <div className="journeys-section">
-            <div className="section-heading"><span>THE JOURNEYS</span><span className="year-label">2026</span></div>
-            {filter === 'together' && visibleVisits.length === 0 ? (
-              <div className="empty-state"><span className="empty-icon">♡</span><strong>More memories to come</strong><p>Shared places will appear here when a visit is marked as a trip together.</p></div>
-            ) : (
-              trips.filter((trip) => filter !== 'together' || trip.visitIds.some(id => visibleVisits.some(v => v.id === id))).map((trip, index) => {
-                const tripVisits = trip.visitIds.map(id => visits.find(v => v.id === id)!).filter(Boolean).filter(v => visibleVisits.some(item => item.id === v.id))
-                return (
-                  <button key={trip.id} className={`journey-card ${tripVisits.some(v => v.id === selectedVisit) ? 'journey-selected' : ''}`} onClick={() => { setSelectedVisit(tripVisits[0]?.id ?? null); setMobilePanelOpen(false) }}>
-                    <span className="journey-index">0{index + 1}</span>
-                    <span className="journey-content">
-                      <span className="journey-date"><CalendarDays size={12} /> {trip.dateLabel}</span>
-                      <strong>{trip.title}</strong>
-                      <span className="journey-summary">{trip.summary}</span>
-                      <span className="journey-places">{tripVisits.map(v => v.city).join(' · ')}</span>
-                    </span>
-                    <ChevronRight className="journey-arrow" size={16} />
-                  </button>
-                )
-              })
-            )}
+            <div className="section-heading"><span>THE PLACES</span><span className="year-label">{new Date().getFullYear()}</span></div>
+            {loading ? <div className="empty-state"><LoaderCircle className="spin" size={20} /><p>Loading our memories…</p></div> : null}
+            {loadError ? <div className="empty-state error-state"><strong>Map data unavailable</strong><p>{loadError}</p><button className="text-action" onClick={() => void refresh()}>Try again</button></div> : null}
+            {!loading && !loadError && visibleVisits.length === 0 ? (
+              <div className="empty-state"><span className="empty-icon">♡</span><strong>{filter === 'together' ? 'More memories to come' : 'A new chapter awaits'}</strong><p>{filter === 'together' ? 'Shared places will appear here when a visit is marked as a trip together.' : 'Add a place to start collecting memories.'}</p></div>
+            ) : null}
+            {visibleVisits.map((visit, index) => (
+              <div className="journey-item" key={visit.id}>
+                <button className={`journey-card ${visit.id === selectedVisit ? 'journey-selected' : ''}`} onClick={() => { setSelectedVisit(visit.id); setMobilePanelOpen(false) }}>
+                  <span className="journey-index">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="journey-content">
+                    <span className="journey-date"><CalendarDays size={12} /> {visit.dateLabel} {visit.status === 'planned' ? '· PLANNED' : ''}</span>
+                    <strong>{visit.place}</strong>
+                    <span className="journey-summary">{[visit.city, visit.country].filter(Boolean).join(' · ')}</span>
+                    <span className="journey-places">{visit.travelers.map(t => `${t.icon} ${t.name}`).join(' · ') || 'No traveler selected'}</span>
+                  </span>
+                  <ChevronRight className="journey-arrow" size={16} />
+                </button>
+                {editCode && <div className="journey-actions"><button onClick={() => startEditJourney(visit)} aria-label={`Edit ${visit.place}`} title="Edit"><Pencil size={13} /></button><button onClick={() => void deleteJourney(visit)} aria-label={`Delete ${visit.place}`} title="Delete" disabled={saving}><Trash2 size={13} /></button></div>}
+              </div>
+            ))}
           </div>
 
           <div className="sidebar-footer">
@@ -110,14 +300,71 @@ export default function App() {
           {selected && (
             <div className="selected-place-card">
               <button className="close-card" onClick={() => setSelectedVisit(null)} aria-label="Close selected place"><X size={15} /></button>
-              <div className="selected-card-icon">🌧️</div>
-              <div><span className="selected-card-date">{selected.dateLabel}</span><strong>{selected.place}</strong><span className="selected-card-country">{selected.country} · {selected.city}</span></div>
+              <div className="selected-card-icon">{selected.travelers.map(t => t.icon).join('')}</div>
+              <div><span className="selected-card-date">{selected.dateLabel}{selected.status === 'planned' ? ' · PLANNED' : ''}</span><strong>{selected.place}</strong><span className="selected-card-country">{[selected.country, selected.city].filter(Boolean).join(' · ')}</span></div>
             </div>
           )}
-          <div className="map-legend"><span><i className="legend-rain">🌧️</i> Rainee</span><span><i className="legend-shared"><Heart size={10} fill="currentColor" /></i> Together</span></div>
+          <div className="map-legend">{travelers.slice(0, 3).map(t => <span key={t.id}><i className="legend-rain">{t.icon}</i> {t.name}</span>)}<span><i className="legend-shared"><Heart size={10} fill="currentColor" /></i> Together</span></div>
           <div className="map-credit">MAP DATA © OPENSTREETMAP · CARTO</div>
         </section>
       </section>
+
+      {editorOpen && (
+        <div className="editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorOpen(false) }}>
+          <section className="editor-modal" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+            <div className="editor-header">
+              <div><span className="editor-kicker">OUR LITTLE ATLAS</span><h2 id="editor-title">{editCode ? 'Manage your map' : 'Unlock editing'}</h2></div>
+              <button className="icon-button" onClick={() => setEditorOpen(false)} aria-label="Close editor"><X size={17} /></button>
+            </div>
+            {!editCode ? (
+              <form className="editor-form" onSubmit={verifyCode}>
+                <p className="editor-help">Enter the shared editing code to add or update places. Access stays in memory only until this page is refreshed or closed.</p>
+                <label>Shared editing code<input type="password" autoComplete="off" minLength={12} value={codeInput} onChange={event => setCodeInput(event.target.value)} placeholder="Enter your shared code" required /></label>
+                {editorError && <p className="form-error">{editorError}</p>}
+                <button className="primary-action" disabled={saving || codeInput.length < 12}><Lock size={15} /> {saving ? 'Checking…' : 'Unlock editing'}</button>
+              </form>
+            ) : (
+              <div className="editor-body">
+                <div className="editor-session"><span><span className="live-dot" /> Editing enabled for this page session</span><button onClick={() => { setEditCode(''); setEditingId(null); setForm(emptyJourney()); setNotice('Editing session ended.') }}><LogOut size={13} /> Lock</button></div>
+                {notice && <p className="form-notice">{notice}</p>}
+                <form className="editor-form" onSubmit={saveJourney}>
+                  <div className="editor-section-title"><MapPin size={15} /> {editingId ? 'Edit a place' : 'Add a place'}</div>
+                  <div className="form-grid">
+                    <label className="span-2">Place name<input value={form.place} onChange={e => setForm({ ...form, place: e.target.value })} placeholder="e.g. Kyoto" required maxLength={160} /></label>
+                    <label>City<input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} placeholder="City" /></label>
+                    <label>Country<input value={form.country} onChange={e => setForm({ ...form, country: e.target.value })} placeholder="Country" /></label>
+                    <label>Latitude<input type="number" step="any" min="-90" max="90" value={form.latitude} onChange={e => setForm({ ...form, latitude: e.target.value })} placeholder="16.0544" required /></label>
+                    <label>Longitude<input type="number" step="any" min="-180" max="180" value={form.longitude} onChange={e => setForm({ ...form, longitude: e.target.value })} placeholder="108.2022" required /></label>
+                    <label>Start month<input type="month" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} /></label>
+                    <label>End month<input type="month" min={form.startDate || undefined} value={form.endDate} onChange={e => setForm({ ...form, endDate: e.target.value })} /></label>
+                    <label className="span-2">Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as 'planned' | 'visited' })}><option value="visited">Already visited</option><option value="planned">Planned destination</option></select></label>
+                    <label className="span-2">Note<textarea rows={2} value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="A little note about this place…" maxLength={1000} /></label>
+                  </div>
+                  <p className="field-hint">Coordinates are used to place the marker. You can copy latitude and longitude from Google Maps.</p>
+                  <div className="editor-section-title"><Users size={15} /> Who went there?</div>
+                  <div className="participant-picker">
+                    {travelers.map(t => <label key={t.id} className="participant-option"><input type="checkbox" checked={form.participantIds.includes(t.id)} onChange={e => setForm({ ...form, participantIds: e.target.checked ? [...form.participantIds, t.id] : form.participantIds.filter(id => id !== t.id) })} /><span>{t.icon}</span>{t.name}</label>)}
+                  </div>
+                  {editorError && <p className="form-error">{editorError}</p>}
+                  <div className="editor-actions">
+                    {editingId && <button type="button" className="secondary-action" onClick={startNewJourney}>Cancel edit</button>}
+                    <button type="submit" className="primary-action" disabled={saving}><Save size={15} /> {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add to map'}</button>
+                  </div>
+                </form>
+                <div className="editor-divider" />
+                <form className="traveler-form" onSubmit={addTraveler}>
+                  <div className="editor-section-title"><UserPlus size={15} /> Add a traveler</div>
+                  <div className="traveler-add-row">
+                    <select aria-label="Traveler icon" value={travelerIcon} onChange={e => setTravelerIcon(e.target.value)}>{iconChoices.map(icon => <option key={icon} value={icon}>{icon}</option>)}</select>
+                    <input value={travelerName} onChange={e => setTravelerName(e.target.value)} placeholder="Their name" maxLength={60} required />
+                    <button className="secondary-action" disabled={saving || !travelerName.trim()}><Plus size={14} /> Add</button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </main>
   )
 }
