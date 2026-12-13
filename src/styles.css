@@ -320,3 +320,36 @@ button{cursor:pointer}
 @media(max-width:680px){
   .journey-item>.selected-place-history{margin-left:28px}
 }
+
+
+/* Selected marker: clear focus without hiding nearby destinations. */
+.rain-marker.is-selected{
+  z-index:5!important;
+  transform:translateY(-7px) scale(1.2);
+  filter:drop-shadow(0 7px 10px #102d2d70);
+}
+.rain-marker.is-selected .rain-marker-stack{
+  border:2px solid #4e9ca2;
+  background:#fff;
+  box-shadow:0 0 0 5px #75c2c455,0 5px 15px #163c3d45;
+}
+.rain-marker.is-selected .rain-marker-halo{
+  inset:-7px;
+  border:2px solid #65b6bd;
+  background:#6ebdc52b;
+  animation:selected-marker-pulse 1.8s ease-out infinite;
+}
+.rain-marker:focus-visible{outline:3px solid #4e9ca2;outline-offset:5px;border-radius:50%}
+.journey-item:has(.journey-selected)>.journey-card,
+.journey-card.journey-selected{
+  background:var(--accent-soft);
+  border-radius:10px;
+  padding-left:9px;
+  padding-right:9px;
+}
+.journey-card.journey-selected .journey-index{color:var(--accent);font-weight:700}
+.journey-card.journey-selected .journey-content>strong{color:var(--accent)}
+@keyframes selected-marker-pulse{
+  0%{transform:scale(.78);opacity:.8}
+  75%,100%{transform:scale(1.48);opacity:0}
+}

@@ -94,8 +94,10 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
 
         const element = document.createElement('button')
         element.type = 'button'
-        element.className = `rain-marker ${selectedVisit === place.id ? 'is-selected' : ''}`
+        const isSelected = selectedVisit === place.id
+        element.className = `rain-marker ${isSelected ? 'is-selected' : ''}`
         element.setAttribute('aria-label', `${place.place}, ${visibleVisits.length} ${visibleVisits.length === 1 ? 'visit' : 'visits'}`)
+        element.setAttribute('aria-pressed', String(isSelected))
 
         const halo = document.createElement('span')
         halo.className = 'rain-marker-halo'
@@ -146,6 +148,10 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
           .setLngLat(place.coordinates)
           .setPopup(popup)
           .addTo(map)
+        // Keep the active marker above nearby markers so its selection ring
+        // and traveler chips remain visible when locations are close together.
+        const markerElement = marker.getElement()
+        markerElement.style.zIndex = isSelected ? '5' : '1'
         markersRef.current.set(place.id, marker)
       })
     }
@@ -159,17 +165,21 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
     }
   }, [places, displayTravelerIds, selectedVisit, theme])
 
-  // Keep the map viewport synchronized with the selected place, whether
-  // selection comes from the list or directly from a map marker.
+  // Keep a consistent neighborhood-scale view around the selected place.
+  // A fixed zoom is intentional: zooming in further can hide nearby places
+  // (e.g. Hue when Da Nang is selected), while retaining a previous close-up
+  // zoom would make selection behavior depend on the user's last map gesture.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !selectedVisit) return
     const place = places.find(item => item.id === selectedVisit)
     if (!place) return
-    map.easeTo({
+    map.stop()
+    map.flyTo({
       center: place.coordinates,
-      zoom: Math.max(map.getZoom(), 7),
-      duration: 850,
+      zoom: 7.25,
+      duration: 900,
+      essential: true,
     })
   }, [selectedVisit, places])
 
