@@ -40,7 +40,7 @@ function monthToDate(value: string, end = false): string | null {
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark')
   const [selectedTravelerIds, setSelectedTravelerIds] = useState<string[]>([])
   const [yearFilter, setYearFilter] = useState('all')
   const [countryFilter, setCountryFilter] = useState('all')

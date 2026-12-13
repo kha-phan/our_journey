@@ -159,6 +159,20 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
     }
   }, [places, displayTravelerIds, selectedVisit, theme])
 
+  // Keep the map viewport synchronized with the selected place, whether
+  // selection comes from the list or directly from a map marker.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !selectedVisit) return
+    const place = places.find(item => item.id === selectedVisit)
+    if (!place) return
+    map.easeTo({
+      center: place.coordinates,
+      zoom: Math.max(map.getZoom(), 7),
+      duration: 850,
+    })
+  }, [selectedVisit, places])
+
   useEffect(() => {
     const map = mapRef.current
     if (!map || !coordinateSignature) return
