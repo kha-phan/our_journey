@@ -120,6 +120,9 @@ export default function App() {
   const totalCountries = new Set(visiblePlaces.map((place) => place.country).filter(Boolean)).size
 
   function openEditor() {
+    // The header action always starts a fresh place; editing an existing visit
+    // is only entered through its own Edit action in the place history.
+    startNewJourney()
     setEditorError('')
     setNotice('')
     setEditorOpen(true)
