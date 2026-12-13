@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CloudRain, Compass, MapPin, Moon, Sun, Users, ChevronRight, CalendarDays, Globe2, Heart, Menu, X } from 'lucide-react'
+import { CloudRain, Compass, Moon, Sun, Users, ChevronRight, CalendarDays, Globe2, Heart, Menu, X } from 'lucide-react'
 import MapView from './components/MapView'
 import { travelers, trips, visits } from './data/trips'
 
