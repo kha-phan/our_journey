@@ -305,7 +305,7 @@ export default function App() {
               const people = place.travelers.filter(person => selectedTravelerIds.length === 0 || selectedTravelerIds.includes(person.id))
               return (
                 <div className="journey-item" key={place.id}>
-                  <button className={`journey-card ${place.id === selectedVisit ? 'journey-selected' : ''}`} onClick={() => { setSelectedVisit(place.id); setMobilePanelOpen(false) }}>
+                  <button className={`journey-card ${place.id === selectedVisit ? 'journey-selected' : ''}`} onClick={() => { setSelectedVisit(current => current === place.id ? null : place.id) }}>
                     <span className="journey-index">{String(index + 1).padStart(2, '0')}</span>
                     <span className="journey-content">
                       <span className="journey-date"><CalendarDays size={12} /> {place.visits.length} {place.visits.length === 1 ? 'VISIT' : 'VISITS'} · LAST {latest.dateLabel}</span>
@@ -316,6 +316,31 @@ export default function App() {
                     <ChevronRight className="journey-arrow" size={16} />
                   </button>
                 </div>
+                {selected?.id === place.id && (
+                  <div className="selected-place-card selected-place-history">
+                    <button className="close-card" onClick={() => setSelectedVisit(null)} aria-label="Close selected place"><X size={15} /></button>
+                    <div className="selected-card-heading">
+                      <div className="selected-card-icon">{selected.travelers.filter(t => selectedTravelerIds.length === 0 || selectedTravelerIds.includes(t.id)).map(t => t.icon).join('') || '📍'}</div>
+                      <div><span className="selected-card-date">{selected.visits.length} {selected.visits.length === 1 ? 'VISIT' : 'VISITS'}</span><strong>{selected.place}</strong><span className="selected-card-country">{[selected.city, selected.country].filter(Boolean).join(' · ')}</span></div>
+                    </div>
+                    <div className="visit-history">
+                      {selected.visits.map(visit => (
+                        <div className="visit-history-row" key={visit.id}>
+                          <div className="visit-history-info">
+                            <span className="selected-card-date">{visit.dateLabel}{visit.status === 'planned' ? ' · PLANNED' : ''}</span>
+                            <span>{visit.travelers.map(t => `${t.icon} ${t.name}`).join(' · ') || 'No traveler selected'}</span>
+                            {visit.note && <small>{visit.note}</small>}
+                          </div>
+                          {editCode && <div className="visit-history-actions">
+                            <button onClick={() => startEditJourney(visit)} aria-label={`Edit visit ${visit.dateLabel}`} title="Edit visit"><Pencil size={13} /></button>
+                            <button onClick={() => void deleteJourney(visit)} aria-label={`Delete visit ${visit.dateLabel}`} title="Delete visit" disabled={saving}><Trash2 size={13} /></button>
+                          </div>}
+                        </div>
+                      ))}
+                    </div>
+                    {editCode && <button className="add-another-visit" onClick={() => { startNewJourney(); setForm(current => ({ ...current, place: selected.place, city: selected.city, country: selected.country, latitude: String(selected.coordinates[1]), longitude: String(selected.coordinates[0]) })); setEditorOpen(true) }}><Plus size={14} /> Add another visit</button>}
+                  </div>
+                )}
               )
             })}
           </div>
@@ -330,31 +355,6 @@ export default function App() {
           </div>
           <MapView places={visiblePlaces} displayTravelerIds={selectedTravelerIds} theme={theme} selectedVisit={selectedVisit} onSelect={setSelectedVisit} />
           
-          {selected && (
-            <div className="selected-place-card selected-place-history">
-              <button className="close-card" onClick={() => setSelectedVisit(null)} aria-label="Close selected place"><X size={15} /></button>
-              <div className="selected-card-heading">
-                <div className="selected-card-icon">{selected.travelers.filter(t => selectedTravelerIds.length === 0 || selectedTravelerIds.includes(t.id)).map(t => t.icon).join('') || '📍'}</div>
-                <div><span className="selected-card-date">{selected.visits.length} {selected.visits.length === 1 ? 'VISIT' : 'VISITS'}</span><strong>{selected.place}</strong><span className="selected-card-country">{[selected.city, selected.country].filter(Boolean).join(' · ')}</span></div>
-              </div>
-              <div className="visit-history">
-                {selected.visits.map(visit => (
-                  <div className="visit-history-row" key={visit.id}>
-                    <div className="visit-history-info">
-                      <span className="selected-card-date">{visit.dateLabel}{visit.status === 'planned' ? ' · PLANNED' : ''}</span>
-                      <span>{visit.travelers.map(t => `${t.icon} ${t.name}`).join(' · ') || 'No traveler selected'}</span>
-                      {visit.note && <small>{visit.note}</small>}
-                    </div>
-                    {editCode && <div className="visit-history-actions">
-                      <button onClick={() => startEditJourney(visit)} aria-label={`Edit visit ${visit.dateLabel}`} title="Edit visit"><Pencil size={13} /></button>
-                      <button onClick={() => void deleteJourney(visit)} aria-label={`Delete visit ${visit.dateLabel}`} title="Delete visit" disabled={saving}><Trash2 size={13} /></button>
-                    </div>}
-                  </div>
-                ))}
-              </div>
-              {editCode && <button className="add-another-visit" onClick={() => { startNewJourney(); setForm(current => ({ ...current, place: selected.place, city: selected.city, country: selected.country, latitude: String(selected.coordinates[1]), longitude: String(selected.coordinates[0]) })); setEditorOpen(true) }}><Plus size={14} /> Add another visit</button>}
-            </div>
-          )}
           <div className="map-credit">MAP DATA © OPENSTREETMAP · CARTO</div>
         </section>
       </section>
