@@ -165,15 +165,10 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
     }
   }, [places, displayTravelerIds, selectedVisit, theme])
 
-  // Frame the selected place with genuinely nearby destinations. A tighter
-  // radius prevents southern coastal locations from being grouped into one
-  // oversized regional view, while still keeping neighboring cities visible.
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || !selectedVisit) return
-    const selected = places.find(item => item.id === selectedVisit)
-    if (!selected) return
-
+  // Focus the camera on the exact selected marker. The previous radius-based
+  // fitBounds centered the whole neighborhood, which could move the selected
+  // destination away from the visual center when nearby pins were unevenly spread.
+  const focusPlace = (map: MapLibreMap, selected: PlaceGroup) => {
     const toRad = (value: number) => value * Math.PI / 180
     const distanceKm = (a: [number, number], b: [number, number]) => {
       const [lon1, lat1] = a
@@ -184,39 +179,25 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
         + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
       return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
     }
-
-    // Include close-by pins within a practical neighboring-city radius.
-    // 140 km keeps Da Nang/Hue and nearby southern destinations in context
-    // without zooming out across most of southern Vietnam.
-    const nearby = places.filter(place =>
-      distanceKm(selected.coordinates, place.coordinates) <= 140
-    )
-    const bounds = new maplibregl.LngLatBounds()
-    nearby.forEach(place => bounds.extend(place.coordinates))
-    if (nearby.length === 1) {
-      map.stop()
-      map.flyTo({
-        center: selected.coordinates,
-        zoom: 7.1,
-        duration: 850,
-        essential: true,
-      })
-      return
-    }
-
-    const mobile = map.getContainer().clientWidth < 700
-    const width = map.getContainer().clientWidth
-    const height = map.getContainer().clientHeight
-    const horizontal = Math.max(28, Math.round(width * (mobile ? 0.12 : 0.16)))
-    const vertical = Math.max(72, Math.round(height * 0.16))
+    const nearest = places
+      .filter(place => place.id !== selected.id)
+      .reduce((minimum, place) => Math.min(minimum, distanceKm(selected.coordinates, place.coordinates)), Infinity)
+    const zoom = nearest <= 5 ? 9.2 : nearest <= 15 ? 8.6 : nearest <= 40 ? 7.9 : 7.3
     map.stop()
-    map.fitBounds(bounds, {
-      padding: { top: vertical, bottom: vertical, left: horizontal, right: horizontal },
-      maxZoom: mobile ? 7.4 : 7.8,
-      minZoom: 5.2,
-      duration: 900,
+    map.flyTo({
+      center: { lng: selected.coordinates[0], lat: selected.coordinates[1] },
+      zoom,
+      duration: 850,
       essential: true,
     })
+  }
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !selectedVisit) return
+    const selected = places.find(item => item.id === selectedVisit)
+    if (!selected) return
+    focusPlace(map, selected)
   }, [selectedVisit, places])
 
   useEffect(() => {
@@ -228,7 +209,11 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
       if (cancelled || mapRef.current !== map) return
       // Resize first so fitBounds calculates against the current viewport.
       map.resize()
-      if (places.length > 1) {
+      const selected = selectedVisit ? places.find(place => place.id === selectedVisit) : undefined
+      if (selected) {
+        // Re-apply focus after the style finishes loading (including theme changes).
+        focusPlace(map, selected)
+      } else if (places.length > 1) {
         const bounds = new maplibregl.LngLatBounds()
         places.forEach(place => bounds.extend(place.coordinates))
         map.fitBounds(bounds, {
@@ -248,7 +233,7 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
       cancelled = true
       map.off('load', fitPlaces)
     }
-  }, [coordinateSignature, theme])
+  }, [coordinateSignature, theme, selectedVisit])
 
   return <div className="map-canvas" ref={containerRef} />
 }
