@@ -23,7 +23,6 @@ export function groupVisits(visits: Visit[]): PlaceGroup[] {
   const groups: PlaceGroup[] = []
   for (const visit of visits) {
     const placeKey = normalize(visit.place)
-    const cityKey = normalize(visit.city)
     const countryKey = normalize(visit.country)
     const group = groups.find(candidate =>
       normalize(candidate.place) === placeKey &&
