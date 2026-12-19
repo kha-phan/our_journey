@@ -169,24 +169,21 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
           }).setDOMContent(popupContent)
         }
 
-        const marker = new maplibregl.Marker({ element, anchor: 'center' })
-          .setLngLat(center)
-          .setPopup(popup!)
-          .addTo(map)
+        const marker = new maplibregl.Marker({ element, anchor: 'center' }).setLngLat(center)
+        if (popup) marker.setPopup(popup)
+        marker.addTo(map)
         marker.getElement().style.zIndex = place.id === selectedId ? '10' : isCluster ? '4' : '2'
         markersRef.current.set(isCluster ? `cluster:${group.map(point => point.place.id).join(',')}` : place.id, marker)
       })
     }
 
     map.on('moveend', renderMarkers)
-    map.on('zoomend', renderMarkers)
     map.once('load', () => { resizeMap(); renderMarkers() })
 
     return () => {
       observer.disconnect()
       cancelAnimationFrame(resizeFrame)
       map.off('moveend', renderMarkers)
-      map.off('zoomend', renderMarkers)
       markersRef.current.forEach(marker => marker.remove())
       markersRef.current.clear()
       map.remove()
