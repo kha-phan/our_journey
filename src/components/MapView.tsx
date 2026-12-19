@@ -207,8 +207,22 @@ export default function MapView({ places, displayTravelerIds, theme, selectedVis
     if (!map) return
     const selected = selectedVisit ? places.find(place => place.id === selectedVisit) : undefined
     if (selected) {
+      const toRad = (value: number) => value * Math.PI / 180
+      const distanceKm = (a: [number, number], b: [number, number]) => {
+        const [lon1, lat1] = a
+        const [lon2, lat2] = b
+        const dLat = toRad(lat2 - lat1)
+        const dLon = toRad(lon2 - lon1)
+        const h = Math.sin(dLat / 2) ** 2
+          + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
+        return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
+      }
+      const nearestKm = places
+        .filter(place => place.id !== selected.id)
+        .reduce((nearest, place) => Math.min(nearest, distanceKm(selected.coordinates, place.coordinates)), Infinity)
+      const targetZoom = nearestKm <= 5 ? 10.4 : nearestKm <= 20 ? 9.3 : nearestKm <= 60 ? 8.2 : 7.5
       map.stop()
-      map.flyTo({ center: selected.coordinates, zoom: Math.max(map.getZoom(), 8.2), duration: 750, essential: true })
+      map.flyTo({ center: selected.coordinates, zoom: targetZoom, duration: 750, essential: true })
       return
     }
     if (!coordinateSignature) return

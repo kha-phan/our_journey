@@ -27,12 +27,12 @@ export function groupVisits(visits: Visit[]): PlaceGroup[] {
     const countryKey = normalize(visit.country)
     const group = groups.find(candidate =>
       normalize(candidate.place) === placeKey &&
-      normalize(candidate.city) === cityKey &&
       normalize(candidate.country) === countryKey &&
       distanceKm(candidate.coordinates, visit.coordinates) <= 1.5
     )
     if (group) {
       group.visits.push(visit)
+      if (!group.city && visit.city) group.city = visit.city
       const known = new Set(group.travelers.map(person => person.id))
       visit.travelers.forEach(person => { if (!known.has(person.id)) group.travelers.push(person) })
     } else {
